@@ -88,6 +88,8 @@ h1 { font-family: var(--name); font-weight: 800; font-size: 2.1rem; letter-spaci
 /* captured pieces: a porcelain saucer each */
 .tray { background: var(--panel); border: 1px solid var(--line); box-shadow: inset 0 1px 0 #fff, 0 6px 14px rgba(70, 58, 30, 0.12); }
 .tray h3, .setup-section h3 { font-family: var(--menu); font-size: 0.78rem; font-weight: 700; letter-spacing: 0.14em; color: var(--brass-dk); }
+/* the side ahead on material: its lead after the pieces it has taken, "+3" */
+.tray .caps .lead { font-family: var(--menu); font-size: 0.74em; font-weight: 700; color: var(--brass-dk); margin-left: 0.3em; white-space: nowrap; vertical-align: 0.15em; }
 
 /* ---- the board, its move log and its side column (both boards) --------------
    Wide: the log left of the board and the side column right of it, the log
@@ -136,6 +138,7 @@ h1 { font-family: var(--name); font-weight: 800; font-size: 2.1rem; letter-spaci
 .strip .tray h3 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; margin: 0; }
 .strip .tray .caps { position: absolute; inset: 0 8px; display: flex; align-items: center; min-height: 0; font-size: 1.22rem; line-height: 1; word-break: normal; }
 .strip .tray .caps .pc { flex: 0 1 auto; min-width: 0; display: flex; justify-content: center; }
+.strip .tray .caps .lead { flex: 0 0 auto; margin-left: 6px; }   /* (the pieces close up before it does) */
 
 /* the move log: a scoresheet on the same porcelain, the move numbers in brass,
    faint ruled lines between the rows, the result under a brass rule (in the

@@ -316,7 +316,7 @@
     let to = null, tp = null;
     if(G.mode===2){
       // (to the tray's newest piece: render() has just put it there)
-      tp = $(by==="w" ? "capW" : "capB").lastElementChild;
+      tp = lastCap(by);
       const tr = tp && tp.getBoundingClientRect();
       if(tr && tr.width) to = { x: tr.left + tr.width/2 - (r.left + r.width/2), y: tr.top + tr.height/2 - (r.top + r.height/2), s: parseFloat(getComputedStyle(tp).fontSize) / (r.width * 0.8) };
     }
@@ -452,13 +452,21 @@
   // each tray holds the other side's pieces in their own colour, outlined as
   // on the board (so a piece that flies there lands as itself); one still on
   // its way there has its place kept, unseen
+  // After its pieces, the side ahead on material has its lead, "+3": pawn 1,
+  // knight and bishop 3, rook 5, queen 9, counted on the board as it stands
+  // (so a pawn promoted counts as what it became), none when level.
   function renderTrays(){
     const V = shown || G;
-    const caps = (by) => { const col = G.players[by==="w" ? "b" : "w"].color, cls = "pc " + (lum(col)>0.55?"lt":"dk");
-      return V.capList.filter(x=>x.by===by).map(x=>'<span class="'+cls+'" style="color:'+col+(inbound.has(x) ? ';visibility:hidden' : '')+'">'+FILLED[x.t]+'</span>').join("")||"&nbsp;"; };
+    let lead = 0;
+    for(const p of V.board) if(p && !p.dead) lead += (p.o==="w" ? 1 : -1) * VAL[p.t];
+    const caps = (by) => { const col = G.players[by==="w" ? "b" : "w"].color, cls = "pc " + (lum(col)>0.55?"lt":"dk"), up = by==="w" ? lead : -lead;
+      return (V.capList.filter(x=>x.by===by).map(x=>'<span class="'+cls+'" style="color:'+col+(inbound.has(x) ? ';visibility:hidden' : '')+'">'+FILLED[x.t]+'</span>').join("")
+        + (up > 0 ? '<span class="lead">+'+up+'</span>' : ""))||"&nbsp;"; };
     $("capW").innerHTML = caps("w");
     $("capB").innerHTML = caps("b");
   }
+  // a side's newest piece in its tray (the lead, if any, comes after it)
+  function lastCap(by){ const all = $(by==="w" ? "capW" : "capB").querySelectorAll(".pc"); return all[all.length-1] || null; }
 
   // ============================================================ clock
   function hasSufficientMaterial(b,col){
@@ -907,7 +915,7 @@
     let ret=null;
     if(mv && mv.cap && fxOn()){
       // (where it lies: its side's newest piece in the tray, on the board as drawn)
-      const tp = G.mode===2 && $(mv.cap.by==="w" ? "capW" : "capB").lastElementChild, r = tp && tp.getBoundingClientRect();
+      const tp = G.mode===2 && lastCap(mv.cap.by), r = tp && tp.getBoundingClientRect();
       ret = { sq:mv.cap.sq, from: r && r.width ? { x:r.left+r.width/2+scrollX, y:r.top+r.height/2+scrollY, fs:parseFloat(getComputedStyle(tp).fontSize) } : null };
     }
     slide = mv ? { paths:[[mv.to, mv.from, mv.promo]].concat(mv.rook ? [[mv.rook[1], mv.rook[0]]] : []), ret, back:true,

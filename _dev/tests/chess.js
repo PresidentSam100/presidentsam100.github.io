@@ -1172,7 +1172,7 @@ module.exports = async ({ browser, base, check, lib }) => {
           const o = { color: getComputedStyle(f).color, glyph: f.textContent }; f.remove(); return o;
         };
         const tray = (id) => {
-          const e = document.getElementById(id).lastElementChild, s = e && getComputedStyle(e);
+          const e = [...document.getElementById(id).querySelectorAll(".pc")].pop(), s = e && getComputedStyle(e);   // (its newest piece; a lead, "+1", comes after it)
           return e && { color: s.color, glyph: e.textContent, stroke: s.webkitTextStrokeColor, strokeW: parseFloat(s.webkitTextStrokeWidth) };
         };
         C.start(2);
@@ -1275,7 +1275,7 @@ module.exports = async ({ browser, base, check, lib }) => {
           const C = __chess, go = (f, t, pr) => __still(() => C.doMove(C.legalFor(C.G, f).find((m) => m.to === t), pr));
           const undo = () => __still(() => document.getElementById("undoBtn").click());
           const seen = (e) => !!e && getComputedStyle(e).visibility === "visible";
-          const slot = () => document.getElementById("capW").lastElementChild, flying = () => document.querySelector(".pc.fly");
+          const slot = () => [...document.getElementById("capW").querySelectorAll(".pc")].pop(), flying = () => document.querySelector(".pc.fly");
           const setup = (pieces, castle, turn) => {
             C.start(2); const G = C.G, b = new Array(64).fill(null);
             for (const [i, o, t] of pieces) b[i] = { o, t, dead: false };
@@ -1853,5 +1853,66 @@ module.exports = async ({ browser, base, check, lib }) => {
       }
       check("chess, " + name + ": Café Sam Lu is engraved on a brass plate at the table edge's foot near the left corner, readable, clear of the board, buttons and lettering at the top and at the end of the page (2, 3 and 4 players)", bad.length === 0, bad);
     }
+  }
+
+  // ---- the material lead: after the pieces it has taken, the side ahead
+  // shows its lead ("+1" after exd5), none when level (Qxd5 back), counted
+  // on the board as it stands (a queen against a rook is "+4" with nothing
+  // taken), back as it was after an Undo; in a phone's strip it stays whole
+  // when the pieces taken fill the strip and close up
+  {
+    const { devices } = require("@playwright/test");
+    const bad = [], seen = {};
+    for (const [size, opts] of [["laptop", {}], ["phone", devices["iPhone 13"]]]) {
+      const c = await lib.newContext(browser, opts);
+      const q = await lib.open(c, base, "games/chess/", { before: async (pg) => {
+        await pg.addInitScript(() => { try { localStorage.setItem("reduceMotion:chess", "1"); } catch (e) {} });
+        await lib.injectScript(pg, "games/chess/game.js", [HOOK2]);
+      } });
+      const r = await q.evaluate(async () => {
+        document.getElementById("menu").classList.remove("show");
+        const C = __chess, go = (f, t) => C.doMove(C.legalFor(C.G, f).find((m) => m.to === t));
+        const lead = (id) => { const e = document.querySelector("#" + id + " .lead"); return e ? e.textContent : ""; };
+        const both = () => lead("capW") + "|" + lead("capB");
+        const sleep = (ms) => new Promise((res) => setTimeout(res, ms));
+        const out = {};
+        C.start(2); go(52, 36); go(11, 27); go(36, 27);              // e4 d5 exd5
+        out.exd5 = both();
+        go(3, 27);                                                    // Qxd5
+        out.qxd5 = both();
+        document.getElementById("undoBtn").click();
+        for (let i = 0; i < 40 && both() !== "+1|"; i++) await sleep(50);
+        out.undo = both();
+        // a queen against a rook, nothing taken
+        C.start(2);
+        const b = new Array(64).fill(null);
+        for (const [i, o, t] of [[60, "w", "k"], [4, "b", "k"], [59, "w", "q"], [0, "b", "r"]]) b[i] = { o, t, dead: false };
+        C.G.board = b; C.render();
+        out.board = both();
+        // Black far ahead, with fourteen of White's pieces in its tray
+        b[59] = null; b[1] = { o: "b", t: "q", dead: false }; b[2] = { o: "b", t: "n", dead: false };
+        C.G.capList = "pppppppprnbnbq".split("").map((t) => ({ by: "b", t }));
+        C.render();
+        out.full = both();
+        const L = document.querySelector("#capB .lead"), tray = document.getElementById("capB").parentNode, pcs = [...document.querySelectorAll("#capB .pc")];
+        if (L) {
+          const lr = L.getBoundingClientRect(), tr = tray.getBoundingClientRect(), last = pcs[pcs.length - 1].getBoundingClientRect();
+          out.fit = { inTray: lr.left >= tr.left - 0.5 && lr.right <= tr.right + 0.5 && lr.top >= tr.top - 0.5 && lr.bottom <= tr.bottom + 0.5,
+            whole: L.scrollWidth <= L.clientWidth + 0.5 && lr.width > 10, afterPieces: lr.left >= last.right - 1, inStrip: !!L.closest(".strip") };
+        }
+        return out;
+      });
+      seen[size] = r;
+      if (r.exd5 !== "+1|") bad.push(size + ": after exd5 White should show +1 and Black nothing: " + r.exd5);
+      if (r.qxd5 !== "|") bad.push(size + ": after Qxd5, level, neither should show a lead: " + r.qxd5);
+      if (r.undo !== "+1|") bad.push(size + ": Undo of Qxd5 should bring +1 back: " + r.undo);
+      if (r.board !== "+4|") bad.push(size + ": a queen against a rook should show +4 for White: " + r.board);
+      if (r.full !== "|+17") bad.push(size + ": Black's queen, rook and knight against a bare king should show +17 for Black: " + r.full);
+      if (!r.fit || !r.fit.inTray || !r.fit.whole || !r.fit.afterPieces || r.fit.inStrip !== (size === "phone")) bad.push(size + ": the lead should sit whole in its tray after the pieces: " + JSON.stringify(r.fit));
+      check("chess (" + size + "): no page errors (the material lead)", q.errs.length === 0, q.errs);
+      await c.close();
+    }
+    check("chess (laptop, phone): the side ahead on material shows its lead after the pieces it has taken (+1 after exd5, none when level, +1 again after an Undo), counted on the board as it stands (+4 for a queen against a rook), whole in its tray when the pieces fill a phone's strip",
+      bad.length === 0, bad.length ? bad : seen);
   }
 };
