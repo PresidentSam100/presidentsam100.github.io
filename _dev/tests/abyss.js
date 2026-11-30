@@ -521,8 +521,8 @@ module.exports = async ({ browser, base, check, lib }) => {
   }
 
   // ---- a new piece comes in on the row above the well, which on a phone
-  // held upright lies partly under the score box: none of it is drawn
-  // under the box, and the rest of that row it is
+  // held upright once lay partly under the score box: the row is now clear
+  // of the box, the piece is drawn across it, and none of it under the box
   {
     const got = [];
     for (const [w, h] of [[320, 568], [390, 664]]) {
@@ -539,13 +539,13 @@ module.exports = async ({ browser, base, check, lib }) => {
         // and in the band between the box and the well
         const cyan = (x, y) => { const d = g.getImageData(Math.round(x * k), Math.round(y * k), 1, 1).data; return d[1] > 140 && d[2] > 180; };
         const xs = [0, 1, 2, 3].map((i) => well.x + 4 + (pc.x + i + 0.5) * cell);
-        const yUnder = (Math.max(row, hud.top) + hud.bottom) / 2, yBelow = (hud.bottom + top) / 2;
+        const yUnder = Math.min(hud.bottom - 2, (Math.max(row, hud.top) + hud.bottom) / 2), yBelow = (hud.bottom + top) / 2;
         return { band: [Math.round(Math.max(row, hud.top)), Math.round(hud.bottom), Math.round(top)], under: xs.map((x) => cyan(x, yUnder)), below: hud.bottom + 2 < top ? xs.map((x) => cyan(x, yBelow)) : null };
       })));
       await ctx.close();
     }
-    check("abyss: on a phone upright (320 x 568, 390 x 664) a new piece on the row above the well is drawn only below the score box, none of it under the box",
-      got.every((g) => g.band[0] < g.band[1] && g.under.every((c) => !c) && (!g.below || g.below.every((c) => c))), got);
+    check("abyss: on a phone upright (320 x 568, 390 x 664) the row above the well, where a new piece comes in, is clear of the score box, and the piece is drawn across it, none of it under the box",
+      got.every((g) => g.band[0] >= g.band[1] && g.under.every((c) => !c) && g.below && g.below.every((c) => c)), got);
   }
 
   // ---- a clear's points are written where it cleared: "+100" over a single
@@ -841,5 +841,52 @@ module.exports = async ({ browser, base, check, lib }) => {
       a === b && b === held && on !== held && jump < frame * 3 + 300, { same: a === b, held: b === held, movesOn: on !== held, jump, frame });
     check("abyss (FX turned off on the way): no page errors", q.errs.length === 0, q.errs);
     await c.close();
+  }
+
+  // ---- a new piece shows whole the moment it comes in: it drops a row at
+  // once, as the standard rules have it, so every cell is on the row above
+  // the well or in the well (a T, J, L, S, Z or O once showed only its lower
+  // half, Krill's speck and domino nothing at all), and none of it under the
+  // score box (on a phone it hung a few px over the row above the well).
+  // Where the well's top row is taken under it, it stays up and the run goes on.
+  {
+    const SPAWN = ["toMenu: toMenu,", "toMenu: toMenu, spawnAs: spawn, cellsOf: cellsOf,"];
+    const phone = (w, h) => Object.assign({}, devices["Pixel 7"], { viewport: { width: w, height: h } });
+    const bad = [], seen = {};
+    for (const [label, opts] of [["320x568", phone(320, 568)], ["360x640", phone(360, 640)], ["375x553", phone(375, 553)], ["390x664", phone(390, 664)],
+      ["844x390 on its side", phone(844, 390)], ["1280x900", {}], ["1366x657", { viewport: { width: 1366, height: 657 } }], ["1280x600", { viewport: { width: 1280, height: 600 } }]]) {
+      const c = await lib.newContext(browser, opts);
+      const q = await lib.open(c, base, "games/abyss/", { before: async (pg) => { await pg.addInitScript(STEPPED); await lib.injectScript(pg, "games/abyss/game.js", [SPAWN]); } });
+      const r = await q.evaluate(() => {
+        __frames(2);
+        Abyss.start("krill"); __frames(2);
+        const well = Abyss.areas().find((a) => a.n === "well"), cell = (well.w - 8) / 10;
+        const el = document.getElementById("hud"), hb = el.hidden ? null : el.getBoundingClientRect();
+        const look = (t) => {
+          const pc = Abyss.piece(), out = [];
+          for (const [gx, gy] of Abyss.cellsOf(pc.t, pc.r, pc.x, pc.y)) {
+            const x = well.x + 4 + gx * cell, y = well.y + 4 + (gy - 2) * cell;   // (two hidden rows over the well)
+            if (gy < 1) out.push(t + ": a cell in the hidden row out of sight");
+            else if (hb && x < hb.right && x + cell > hb.left && y < hb.bottom && y + cell > hb.top) out.push(t + ": a cell " + Math.round(hb.bottom - y) + " px under the score box");
+          }
+          return out;
+        };
+        const out = [], ys = {};
+        for (const t of "IJLOSTZPDVW") { Abyss.spawnAs(t); ys[t] = Abyss.piece().y; out.push(...look(t)); }
+        Abyss.spawnAs("T"); Abyss.holdNow(); ys.held = Abyss.piece().t + "@" + Abyss.piece().y; out.push(...look("the piece after a hold"));
+        // the well's top row taken under where a T comes in: no drop, no top out
+        Abyss.test.fill(0, [3, 4, 5]);
+        Abyss.spawnAs("T");
+        const blocked = { y: Abyss.piece().y, state: Abyss.state() };
+        return { out, ys, blocked };
+      });
+      seen[label] = r.ys;
+      bad.push(...r.out.map((s) => label + ": " + s));
+      if (r.blocked.y !== 0 || r.blocked.state !== "play") bad.push(label + ": with the well's top row taken under it a T should stay up and play on: " + JSON.stringify(r.blocked));
+      check("abyss (" + label + "): no page errors (a new piece comes in)", q.errs.length === 0, q.errs);
+      await c.close();
+    }
+    check("abyss: every piece (I J L O S T Z and Krill's four, and one after a hold) shows whole as it comes in, a row lower at once, on the row above the well or in it and clear of the score box (320x568, 360x640, 375x553, 390x664, 844x390, 1280x900, 1366x657, 1280x600); with the well's top row taken it stays up and the run goes on",
+      bad.length === 0, bad.length ? bad : seen);
   }
 };

@@ -299,10 +299,17 @@
     state = "play";
     spawnNext();
   }
+  // A new piece comes in in the two hidden rows and, as the standard rules
+  // have it, at once drops a row if nothing is in its way: so it starts on
+  // the row above the well and the well's top row, every cell of it in view
+  // (Krill's one- and two-cell pieces too, which sit on the top row of their
+  // box). It tops out if it can't come in at all.
   function spawn(t) {
     piece = { t: t, r: 0, x: BASE[t].n >= 3 ? 3 : 4, y: 0 };
-    gravT = 0; lockT = 0; lockResets = 0; lowY = piece.y;
-    if (!fits(piece.t, 0, piece.x, piece.y)) { gameOver(); }
+    gravT = 0; lockT = 0; lockResets = 0;
+    if (!fits(piece.t, 0, piece.x, piece.y)) gameOver();
+    else if (fits(piece.t, 0, piece.x, piece.y + 1)) piece.y++;
+    lowY = piece.y;
   }
   function spawnNext() {
     refill();
@@ -544,6 +551,11 @@
     }
     wellX = Math.round(W / 2 - (COLS * cell) / 2);
     wellY = Math.round(Math.max(top, compactAt, (H - padB - VIS * cell) / 2 + 30));
+    // the row above the well, where a new piece comes in, stays clear of the
+    // score box (on a phone held upright, and on a short laptop, the box would
+    // otherwise hang a few px over it)
+    var hb = hudRect;
+    if (hb && hb.left < wellX + COLS * cell && hb.right > wellX) wellY = Math.max(wellY, Math.ceil(hb.bottom) + cell + 2);
     // Maelstrom's plus: MN cells across and down, a row's room above it for
     // the piece coming in, clear of the HUD and the pad (two rows of it under
     // the plus, or its halves beside it)
@@ -679,9 +691,9 @@
           if (c[1] >= HID) A.cell(g, px(c[0]), py(c[1]), cell, piece.t, { ghost: true });
         });
       }
-      // (a new piece comes in on the row above the well, which on a phone
-      // held upright lies partly under the score box: nothing of it is drawn
-      // there, so it comes out from under the box rather than through it)
+      // (the row above the well is kept clear of the score box (resize), and
+      // nothing of the piece is ever drawn inside the box's rectangle, so
+      // should the two meet it comes out from under the box, not through it)
       var hb = hudRect;
       if (hb) { g.save(); g.beginPath(); g.rect(0, 0, W, H); g.rect(hb.left, hb.top, hb.width, hb.height); g.clip("evenodd"); }
       cellsOf(piece.t, piece.r, piece.x, piece.y).forEach(function (c) {
