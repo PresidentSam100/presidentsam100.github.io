@@ -484,4 +484,36 @@ module.exports = async ({ browser, base, check, lib }) => {
     check("passport (320x568, 360x560, 360x640, 375x553, 390x664, Pixel 7, 1280x900, 1366x657): every choice's name on the menu is on one line inside its button (Flag → capital too), the card's cover on the screen and nothing scrolling sideways; in play the mode, the stamps and \"denied 2/3\" / the clock / \"flag 10/10\" each stay on one line, 128 stamps too",
       bad.length === 0, bad.length ? bad : seen);
   }
+
+  // ---- the menu card keeps its usual 16 px from the screen's edges down to
+  // 360 px (only under that does it come nearer, 10 px at 320), and the
+  // two-by-two names never break: the arrow in "Flag → capital" is lent by
+  // each device, and one that sets wider takes a few pixels of the other
+  // column instead.
+  {
+    const { devices } = require("@playwright/test");
+    const phone = (w, h) => Object.assign({}, devices["Pixel 7"], { viewport: { width: w, height: h } });
+    const bad = [], seen = {};
+    for (const [label, w, h, edge] of [["320x568", 320, 568, 10], ["359x640", 359, 640, 10], ["360x640", 360, 640, 16], ["390x664", 390, 664, 16], ["400x700", 400, 700, 16], ["401x700", 401, 700, 16]]) {
+      const c = await lib.newContext(browser, phone(w, h));
+      const q = await lib.open(c, base, "games/passport/");
+      const m = await q.evaluate(() => {
+        const b = [...document.querySelectorAll(".seg.asks button b")].find((x) => /Flag/.test(x.textContent));
+        const wrap = getComputedStyle(b).whiteSpace;
+        b.style.paddingRight = "14px";   // (as if its arrow set 14 px wider)
+        const r = document.createRange(); r.selectNodeContents(b);
+        const lines = new Set([...r.getClientRects()].filter((x) => x.width > 0.5).map((x) => Math.round(x.top))).size;
+        b.style.paddingRight = "";
+        return { edge: Math.round(document.querySelector("#menu .card").getBoundingClientRect().left), wrap, lines };
+      });
+      seen[label] = m;
+      if (m.edge !== edge) bad.push(label + ": the card is " + m.edge + " px from the screen's edge, not " + edge);
+      if (m.lines !== 1) bad.push(label + ": Flag → capital set 14 px wider breaks onto " + m.lines + " lines (" + m.wrap + ")");
+      check("passport (" + label + "): no page errors (the card's margin)", q.errs.length === 0, q.errs);
+      await q.close();
+      await c.close();
+    }
+    check("passport (320x568, 359x640, 360x640, 390x664, 400x700, 401x700): the menu card keeps 16 px from the screen's edges down to 360 px (10 px under that), and Flag → capital stays on one line even set 14 px wider",
+      bad.length === 0, bad.length ? bad : seen);
+  }
 };

@@ -339,6 +339,11 @@ body.paused #flag, body.paused #post-cap, body.paused #tags, body.paused #big-st
 .pick .seg.styles, .pick .seg.asks { display: grid; grid-template-columns: 1fr 1fr; }
 .seg.styles button, .seg.asks button { flex-direction: column; align-items: flex-start; justify-content: center; gap: 1px; padding: 6px 10px; font-size: 14px; }
 .seg.styles button small, .seg.asks button small { font-size: 11.5px; text-align: left; align-items: baseline; }
+/* each name stays whole on one line: the arrow in "Flag → capital" is not
+   in Courier Prime, so each device lends its own, and where one sets a
+   little wider its column takes the few pixels from the other (whose names
+   are short) rather than the name breaking */
+.seg.styles button b, .seg.asks button b { white-space: nowrap; }
 
 kbd { font-family: inherit; font-size: 11px; background: var(--ink); color: var(--paper); border-radius: 3px; padding: 1px 6px; }
 
@@ -391,18 +396,21 @@ kbd { font-family: inherit; font-size: 11px; background: var(--ink); color: var(
   .playbtn { padding: 10px; }
   .bests { margin-top: 8px; }
 }
-/* narrow phones: the card reaches nearer the screen's edges (its cover still
-   in view) and the two-by-two choices' names close up a little, so each name
-   stays whole on one line, "Flag → capital" the longest. The line over the
-   flag closes up too, so the mode, the stamps and the third part ("denied
-   2/3", the clock, "flag 10/10") each stay on one line, a three-digit tour
-   as well */
+/* narrow phones: the card's sides and the two-by-two choices' names close up
+   a little, so each name has room on one line, "Flag → capital" the longest.
+   The line over the flag closes up too, so the mode, the stamps and the third
+   part ("denied 2/3", the clock, "flag 10/10") each stay on one line, a
+   three-digit tour as well */
 @media (max-width: 400px) {
-  .panel { padding-left: 10px; padding-right: 10px; }
   .card { padding-left: 14px; padding-right: 14px; }
   .seg.styles button, .seg.asks button { padding-left: 8px; padding-right: 8px; }
   .seg.styles button b, .seg.asks button b { letter-spacing: 0.5px; }
   .hudline { letter-spacing: 0.5px; }
+}
+/* under 360 px the card also reaches nearer the screen's edges (its cover
+   still in view), and from 350 px down the names are a little smaller */
+@media (max-width: 359.98px) {
+  .panel { padding-left: 10px; padding-right: 10px; }
 }
 @media (max-width: 350px) {
   .seg.styles button b, .seg.asks button b { font-size: 12.5px; }
