@@ -126,9 +126,10 @@
   // ---- the clock ----------------------------------------------------------------------------
   // A shed's clock starts on the first step (looking the shed over is free)
   // and stops the moment the last pot lands in the sun, not when its flower
-  // has opened, so Visual FX on or off makes no difference to it. Start over
-  // and Undo leave it running: a stuck pot and a fresh go at it are part of
-  // potting the shed. Again, another shed and the menu start a new clock.
+  // has opened, so Visual FX on or off makes no difference to it. Undo
+  // leaves it running; Start over, Again, another shed and the menu start a
+  // new clock, at 0:00 until the first step, as a restart does in the other
+  // timed puzzles.
   // While paused (a hidden tab or window pauses, and the "Leave" boxes pause
   // under them) or away, it holds from heldAt; the last hold let go moves
   // the start on by the time held. The shed is hidden while paused, so a
@@ -154,16 +155,15 @@
   function mss(ms) { var s = Math.floor(ms / 1000); return Math.floor(s / 60) + ":" + ("0" + s % 60).slice(-2); }
   function mssT(ms) { var t = Math.floor(ms / 100), s = Math.floor(t / 10); return Math.floor(s / 60) + ":" + ("0" + s % 60).slice(-2) + "." + t % 10; }
 
-  // n: one of the thirty (null: the one chosen, or your own being played);
-  // keep: Start over, the same go at the shed (the clock runs on)
-  function startShed(n, keep) {
+  // n: one of the thirty (null: the one chosen, or your own being played)
+  function startShed(n) {
     if (n != null) { shed = n; dropOwn(); }
     if (!own) store.set("pottingshed_shed", String(shed));
     audio();
     if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
     L = parse(own ? null : shed); me = L.me; pots = L.pots.slice(); moves = 0; pushes = 0; history = []; tween = null; blooms = {}; wilts = {};
     pots.forEach(function (k) { if (L.sun[k]) blooms[k] = 1; });
-    if (!keep) { clockStart = null; clockStop = null; }
+    clockStart = null; clockStop = null;
     state = "play";
     $("menu").hidden = true; $("done").hidden = true; $("hud").hidden = false;
     layout(); hud();
@@ -339,11 +339,11 @@
 
   // ---- the loop, pause and the way out ------------------------------------------------------
   // (a hidden tab or window pauses, the clock held and the shed out of sight;
-  // the pause card's Restart is Start over, the clock running on)
+  // the pause card's Restart is Start over, with a new clock)
   var P = window.GameShell ? GameShell.pausable({
     canPause: function () { return state === "play"; },
     onChange: function (paused) { document.body.classList.toggle("paused", paused); if (paused) holdClock("pause"); else releaseClock("pause"); },
-    restart: function () { startShed(null, true); },
+    restart: function () { startShed(null); },
     menu: toMenu
   }) : { isPaused: function () { return false; } };
   document.addEventListener("visibilitychange", function () { if (document.hidden) holdClock("away"); else if (document.hasFocus()) releaseClock("away"); });
@@ -391,7 +391,7 @@
   });
   $("t-undo").addEventListener("click", undo);
   $("btn-undo").addEventListener("click", undo);
-  $("btn-restart").addEventListener("click", function () { if (state === "play") startShed(null, true); });
+  $("btn-restart").addEventListener("click", function () { if (state === "play") startShed(null); });
   $("btn-sheds").addEventListener("click", function () {
     if (state === "blooming") return;   // (the card is on its way)
     if (window.GameShell && GameShell.askQuit && moves > 0) GameShell.askQuit({ title: "Leave this shed for the others?", ok: "Sheds" }, toMenu); else toMenu();

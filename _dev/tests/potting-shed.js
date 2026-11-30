@@ -242,8 +242,9 @@ module.exports = async ({ browser, base, check, lib }) => {
 
   // ---- the clock: it starts on the first step, holds while paused (the shed
   // out of sight), and stops the moment the last pot lands, saved there and
-  // then (before the flower has opened); the card shows it. Start over keeps
-  // it running, Again starts a new one. (Waits are on the page's own clock.)
+  // then (before the flower has opened); the card shows it. Start over and
+  // Again each start a new one, at 0:00 until the first step, as a restart
+  // does in the other timed puzzles. (Waits are on the page's own clock.)
   const tenth = (ms) => { const t = Math.floor(ms / 100), s = Math.floor(t / 10); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0") + "." + (t % 10); };
   {
     const c = await lib.newContext(browser);
@@ -275,12 +276,14 @@ module.exports = async ({ browser, base, check, lib }) => {
       const s0 = PS.clock();
       document.getElementById("btn-restart").click();
       await sleep(200);
-      return { again, s0, s1: PS.clock(), moves: PS.moves(), state: PS.state() };
+      const s1 = PS.clock();
+      PS.step(0, -1); await sleep(300);
+      return { again, s0, s1, s2: PS.clock(), moves: PS.moves(), state: PS.state() };
     });
-    check("potting-shed: the clock starts on the first step, holds while paused (the shed hidden), stops the moment the last pot lands and is saved there and then; the card and the HUD show it; Start over keeps it running, Again starts it again",
+    check("potting-shed: the clock starts on the first step, holds while paused (the shed hidden), stops the moment the last pot lands and is saved there and then; the card and the HUD show it; Start over and Again each start it again (0:00 until the first step)",
       r.before === 0 && r.a0 < 100 && r.hidden === "hidden" && r.a1 - r.a0 < 250 && r.a2 - r.a1 >= 300 && r.state === "blooming" && r.tf2 === r.tf &&
         r.saved && r.saved.t === r.tf && shown.time === "in " + tenth(r.tf) && shown.hud === "0:00" &&
-        r2.again === 0 && r2.s0 >= 250 && r2.s1 >= r2.s0 && r2.moves === 0 && r2.state === "play",
+        r2.again === 0 && r2.s0 >= 250 && r2.s1 === 0 && r2.s2 >= 250 && r2.moves === 1 && r2.state === "play",
       { r, shown, r2 });
     await done(q, "clock");
     await c.close();

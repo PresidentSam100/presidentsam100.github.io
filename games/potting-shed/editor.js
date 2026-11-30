@@ -230,21 +230,20 @@
 
   // ---- a test: the game's rules on the shed as drawn ------------------------------------------------
   // Its clock is shown as the game's is: from the first step to the last pot
-  // in the sun, Start over and Undo leaving it running; nothing is kept, it
-  // only says how long the go took.
+  // in the sun, Undo leaving it running and Start over starting it again;
+  // nothing is kept, it only says how long the go took.
   var T = null, tick = null;
   var kbd = function (k) { return '<kbd class="gs-kbd">' + k + "</kbd>"; };
   function tclock() { return !T || T.t0 == null ? 0 : (T.t1 != null ? T.t1 : Date.now()) - T.t0; }
   // (1:05 as it runs, 1:05.3 on the card: the game's own)
   function mss(ms) { var s = Math.floor(ms / 1000); return Math.floor(s / 60) + ":" + ("0" + s % 60).slice(-2); }
   function mssT(ms) { var t = Math.floor(ms / 100), s = Math.floor(t / 10); return Math.floor(s / 60) + ":" + ("0" + s % 60).slice(-2) + "." + t % 10; }
-  // keep: Start over, the same go (its clock runs on)
-  function startTest(keep) {
+  function startTest() {
     if (!validate()) return;
     stopCheck();
     if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
-    var L = E.parse(map), t0 = keep === true && T ? T.t0 : null;
-    T = { L: L, me: L.me, pots: L.pots.slice(), moves: 0, pushes: 0, hist: [], facing: 1, done: false, t0: t0, t1: null };
+    var L = E.parse(map);
+    T = { L: L, me: L.me, pots: L.pots.slice(), moves: 0, pushes: 0, hist: [], facing: 1, done: false, t0: null, t1: null };
     if (!tick) tick = setInterval(function () { if (T && !T.done && T.t0 != null) showCount(); }, 250);
     document.body.classList.add("testing");
     $("ed-testbar").hidden = false; $("ed-done").hidden = true;
@@ -300,7 +299,7 @@
   });
   $("t-undo").addEventListener("click", tundo);
   $("ed-undo").addEventListener("click", tundo);
-  $("ed-over").addEventListener("click", function () { if (T) startTest(true); });
+  $("ed-over").addEventListener("click", function () { if (T) startTest(); });
   $("ed-stop").addEventListener("click", stopTest);
   $("ed-back-edit").addEventListener("click", stopTest);
   $("ed-again").addEventListener("click", startTest);
