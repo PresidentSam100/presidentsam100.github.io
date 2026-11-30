@@ -516,4 +516,47 @@ module.exports = async ({ browser, base, check, lib }) => {
     check("passport (320x568, 359x640, 360x640, 390x664, 400x700, 401x700): the menu card keeps 16 px from the screen's edges down to 360 px (10 px under that), and Flag → capital stays on one line even set 14 px wider",
       bad.length === 0, bad.length ? bad : seen);
   }
+
+  // ---- the menu card on a phone, upright or on its side, starts with its
+  // cover below the corner buttons (it once ran under them on 320 to 375 px
+  // phones and on every phone on its side), and on a short phone Approach the
+  // desk (its shadow too) and the line of bests under it are still on the
+  // first screen; laptops are as they were.
+  {
+    const { devices } = require("@playwright/test");
+    const phone = (w, h) => Object.assign({}, devices["Pixel 7"], { viewport: { width: w, height: h } });
+    const SIZES = [
+      ["320x568", phone(320, 568), { play: true }],
+      ["360x560", phone(360, 560), { play: true, bests: true }],
+      ["360x640", phone(360, 640), { play: true, bests: true }],
+      ["375x553", phone(375, 553), { play: true, bests: true }],
+      ["390x664", phone(390, 664), { play: true, bests: true }],
+      ["667x375 on its side", phone(667, 375), {}],
+      ["844x390 on its side", phone(844, 390), {}],
+      ["1280x600", { viewport: { width: 1280, height: 600 } }, { play: true, bests: true }],
+      ["1366x657", { viewport: { width: 1366, height: 657 } }, { play: true, bests: true }],
+    ];
+    const bad = [], seen = {};
+    for (const [label, opts, want] of SIZES) {
+      const c = await lib.newContext(browser, opts);
+      const q = await lib.open(c, base, "games/passport/");
+      const m = await q.evaluate(() => {
+        const card = document.querySelector("#menu .card").getBoundingClientRect();
+        const cover = { left: card.left - 7, right: card.right + 7, top: card.top - 7 };   // (the cover's two rings, 7 px)
+        const under = Array.from(document.querySelectorAll(".nav-back-games, .gs-corner > *")).filter((x) => x.getClientRects().length)
+          .map((x) => x.getBoundingClientRect()).filter((b) => cover.left < b.right && cover.right > b.left && cover.top < b.bottom).length;
+        const play = document.getElementById("play").getBoundingClientRect(), bests = document.getElementById("bests").getBoundingClientRect();
+        return { under, playEnd: Math.round(play.bottom + 4 - innerHeight), bestsEnd: Math.round(bests.bottom - innerHeight) };
+      });
+      seen[label] = m;
+      if (m.under) bad.push(label + ": the card's cover runs under " + m.under + " corner button(s)");
+      if (want.play && m.playEnd > 0) bad.push(label + ": Approach the desk ends " + m.playEnd + " px below the first screen");
+      if (want.bests && m.bestsEnd > 0) bad.push(label + ": the line of bests ends " + m.bestsEnd + " px below the first screen");
+      check("passport (" + label + "): no page errors (the menu card's place)", q.errs.length === 0, q.errs);
+      await q.close();
+      await c.close();
+    }
+    check("passport (" + SIZES.map((s) => s[0]).join(", ") + "): the menu card's cover starts below the corner buttons, and on a short phone Approach the desk and the line of bests are on the first screen",
+      bad.length === 0, bad.length ? bad : seen);
+  }
 };

@@ -417,3 +417,20 @@ kbd { font-family: inherit; font-size: 11px; background: var(--ink); color: var(
   .hudline { font-size: 12px; letter-spacing: 0; }
   .hudline #hud-score { font-size: 14px; }
 }
+/* on a phone, upright or on its side, the corner buttons span the top of the
+   screen, so a card starts below them with its cover clear of them */
+@media (max-width: 760px), (max-height: 500px) {
+  .panel { padding-top: 54px; }
+}
+/* and on a short phone the menu closes up a little more, so Approach the
+   desk and the line of bests under it are still on the first screen */
+@media (max-width: 760px) and (max-height: 600px) {
+  .card { padding-top: 12px; }
+  .card .tag-line { margin-bottom: 4px; }
+  .card .how { line-height: 1.4; margin-bottom: 8px; }
+  .pick .seg { gap: 5px; margin-bottom: 6px; }
+  .seg button { padding-top: 6px; padding-bottom: 6px; }
+  .seg.styles button, .seg.asks button { padding-top: 4px; padding-bottom: 4px; }
+  .playbtn { padding-top: 9px; padding-bottom: 9px; }
+  .bests { margin-top: 6px; }
+}
