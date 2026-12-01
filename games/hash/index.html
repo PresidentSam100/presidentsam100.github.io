@@ -127,8 +127,13 @@
         </div>
       </div>
 
+      <!-- How to play: the line stays where it is, and opens a card laid over
+           the table (styles.css), the cards keeping their places and size -->
       <details class="rules">
         <summary>How to play<span class="gs-keys"> <kbd class="gs-kbd">I</kbd></span></summary>
+        <div class="rules-veil" id="rulesVeil">
+        <div class="rules-card" role="dialog" aria-labelledby="rulesH">
+        <h2 class="rules-h" id="rulesH">How to play</h2>
         <p>
           Every card has four features: <b>number</b> (1, 2 or 3 shapes),
           <b>shape</b> (diamond, squiggle, oval), <b>shading</b> (solid,
@@ -164,6 +169,9 @@
           day. Each of the six keeps its own best time, and the log lists
           everything you've found this game.
         </p>
+        <button class="btn rules-close" id="rulesClose" type="button">Got it</button>
+        </div>
+        </div>
       </details>
     </div>
 

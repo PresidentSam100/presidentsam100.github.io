@@ -772,5 +772,86 @@ module.exports = async ({ browser, base, check, lib }) => {
     check("hash (the felt): no page errors", on.errs.length === 0 && off.errs.length === 0, [on.errs, off.errs]);
   }
 
+  // ---- How to play opens as a card laid over the table: every card keeps
+  // its place and size (the rules once opened under the table and took its
+  // height, the cards shrinking to nothing on a laptop and the page growing
+  // past a short window), the card lies over the table inside the window and
+  // covers it, and it shuts again: I (as it opened), Esc (staying in the
+  // game), Got it (Space or Enter), or a click beside it. The clock runs on while it is open
+  // and the in-play keys wait (H gives no hint).
+  {
+    const { devices } = require("@playwright/test");
+    const phone = (w, h) => Object.assign({}, devices["Pixel 7"], { viewport: { width: w, height: h } });
+    const SIZES = [
+      ["1707x900", { viewport: { width: 1707, height: 900 } }, false],
+      ["1366x657", { viewport: { width: 1366, height: 657 } }, false],
+      ["1280x600", { viewport: { width: 1280, height: 600 } }, false],
+      ["phone 390x664", phone(390, 664), true],
+      ["phone 320x568", phone(320, 568), true],
+      ["phone on its side 844x390", phone(844, 390), true],
+    ];
+    for (const [name, opts, touch] of SIZES) {
+      const c = await lib.newContext(browser, opts);
+      const q = await lib.open(c, base, "games/hash/", { before: (pg) => lib.injectScript(pg, "games/hash/game.js", [HOOK]) });
+      await q.evaluate(() => Hash.start());
+      await q.waitForFunction("!" + COMING, null, { timeout: 8000 });
+      // (each card's box on the page, scrolling counted: a phone scrolls down to the rules' line)
+      const read = () => q.evaluate(() => {
+        const box = (el) => { if (!el) return null; const r = el.getBoundingClientRect(); return { l: r.left, t: r.top, r: r.right, b: r.bottom }; };
+        const cards = [...document.querySelectorAll("#board .card")].map((el) => { const r = el.getBoundingClientRect(); return [r.left + scrollX, r.top + scrollY, r.width, r.height].map(Math.round).join(","); });
+        const card = document.querySelector(".rules-card"), board = box(document.getElementById("board"));
+        const cb = card && card.getClientRects().length ? box(card) : null;
+        // a spot on the table that the card covers, and what a press there meets
+        let under = null;
+        if (cb && board) {
+          const x = Math.max(cb.l, board.l) + 6, y = Math.max(cb.t, board.t) + 6;
+          const at = document.elementFromPoint(x, y);
+          under = { onTable: x < board.r && y < board.b, veiled: !!(at && at.closest(".rules-veil")) };
+        }
+        return { cards, open: document.querySelector(".rules").open, card: cb, board, under, w: innerWidth, h: innerHeight, pageH: document.documentElement.scrollHeight,
+          hints: document.querySelectorAll("#board .card.hint").length, focus: document.activeElement && document.activeElement.id };
+      });
+      const shut = () => q.evaluate(() => !document.querySelector(".rules").open);
+      const before = await read();
+      const t0 = await q.evaluate(() => __h.clock());
+      if (touch) await q.tap(".rules > summary"); else await q.keyboard.press("i");
+      await q.waitForTimeout(150);
+      const open = await read();
+      if (!touch) { await q.keyboard.press("h"); await q.waitForTimeout(100); }
+      await q.waitForTimeout(1000);
+      const later = await read();
+      const t1 = await q.evaluate(() => __h.clock());
+      const c1 = open.card;
+      check("hash (" + name + "): How to play opens as a card over the table, every card keeping its place and size, the card inside the window" + (touch ? "" : " and the page no taller"),
+        open.open && c1 && before.cards.length >= 12 && JSON.stringify(open.cards) === JSON.stringify(before.cards) &&
+        c1.l >= 0 && c1.t >= 0 && c1.r <= open.w + 0.5 && c1.b <= open.h + 0.5 && open.under && open.under.onTable && open.under.veiled &&
+        (touch || open.pageH <= open.h), { before: before.cards.slice(0, 2), open: open.cards.slice(0, 2), card: c1, board: open.board, under: open.under, w: open.w, h: open.h, pageH: open.pageH });
+      const how = [];
+      if (!touch) {
+        await q.keyboard.press("i"); await q.waitForTimeout(150); how.push(["I", await shut()]);
+        await q.keyboard.press("i"); await q.waitForTimeout(150);
+        await q.keyboard.press("Escape"); await q.waitForTimeout(200); how.push(["Esc", await shut(), q.leaves]);
+        await q.keyboard.press("i"); await q.waitForTimeout(150);
+        await q.keyboard.press("Enter"); await q.waitForTimeout(150); how.push(["Enter on Got it", await shut()]);
+        await q.keyboard.press("i"); await q.waitForTimeout(150);
+        await q.keyboard.press(" "); await q.waitForTimeout(150); how.push(["Space on Got it", await shut()]);
+        await q.click(".rules > summary"); await q.waitForTimeout(150);
+        await q.click("#rulesClose"); await q.waitForTimeout(150); how.push(["Got it", await shut()]);
+        await q.click(".rules > summary"); await q.waitForTimeout(150);
+        await q.mouse.click(6, open.h - 6); await q.waitForTimeout(150); how.push(["beside", await shut()]);
+      } else {
+        await q.tap("#rulesClose"); await q.waitForTimeout(150); how.push(["Got it", await shut()]);
+        await q.tap(".rules > summary"); await q.waitForTimeout(150);
+        await q.touchscreen.tap(4, open.h - 4); await q.waitForTimeout(150); how.push(["beside", await shut()]);
+      }
+      const after = await read();
+      check("hash (" + name + "): How to play shuts again" + (touch ? " (Got it, a tap beside it)" : " (I, Esc staying in the game, Enter or Space on Got it, Got it, a click beside it)") + ", the cards as they were" + (touch ? "" : "; the clock runs on while it is open and H gives no hint"),
+        how.every((x) => x[1] === true) && how.every((x) => x[2] === undefined || x[2] === 0) && !after.open && JSON.stringify(after.cards) === JSON.stringify(before.cards) &&
+        (touch || (later.open && later.hints === 0 && open.focus === "rulesClose" && t1 - t0 >= 1000)) && q.errs.length === 0,
+        { how, hints: later.hints, focus: open.focus, ran: t1 - t0, errs: q.errs });
+      await c.close();
+    }
+  }
+
   await ctx.close();
 };

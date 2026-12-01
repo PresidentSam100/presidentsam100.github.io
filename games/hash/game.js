@@ -442,6 +442,35 @@
     else if (WIDE.addListener) WIDE.addListener(placeLog);
   }
 
+  // How to play opens as a card over the table (styles.css), the cards
+  // staying as they were under it. It shuts with I (as it opened), Got it
+  // (Space or Enter), Esc or a click beside the card; Esc stops there (preventDefault keeps
+  // ../motion-toggle.js from taking it to the games page). The clock runs on
+  // while it is open, and the in-play keys wait until it shuts. The focus
+  // goes to Got it while it is open, so Enter can't pick a card under it,
+  // and back where it was after.
+  var rulesVeil = $("rulesVeil");
+  var rulesClose = $("rulesClose");
+  var rulesFrom = null;
+  function shutRules() { rulesEl.open = false; }
+  rulesClose.addEventListener("click", shutRules);
+  rulesVeil.addEventListener("click", function (e) { if (e.target === rulesVeil) shutRules(); });
+  rulesEl.addEventListener("toggle", function () {
+    if (rulesEl.open) {
+      rulesFrom = document.activeElement;
+      rulesClose.focus({ preventScroll: true });
+    } else if (rulesVeil.contains(document.activeElement)) {
+      if (rulesFrom && rulesFrom !== document.body && document.contains(rulesFrom)) rulesFrom.focus({ preventScroll: true });
+      else document.activeElement.blur();
+    }
+  });
+  document.addEventListener("keydown", function (e) {
+    if (e.key !== "Escape" || e.repeat || e.ctrlKey || e.metaKey || e.altKey || !rulesEl.open) return;
+    if (PAUSE.isPaused() || document.querySelector(".gs-dialog")) return;   // (their Esc, not this card's)
+    e.preventDefault();
+    shutRules();
+  });
+
   function fmtTime(ms) {
     var s = Math.floor(ms / 1000);
     var m = Math.floor(s / 60);
@@ -1094,6 +1123,7 @@
     setsFound = 0; penalty = 0; banked = 0;
     deck = []; board = [];
     overlay.hidden = true;
+    shutRules();
     if (PAUSE.isPaused()) PAUSE.resume();
     setMsg("");
     statTime.textContent = "0:00";
@@ -1172,9 +1202,9 @@
   // Keys, shown on the buttons. The menu: 1 2 3 the modes, J Junior and D
   // the Daily, Space or Enter deals. In play: A adds three cards, H is the
   // hint, N a new game (asking first mid-deck, as its click does), Backspace
-  // the menu (asking first too), I How to play; none of them under the pause
-  // card. On the cleared-deck card Space or Enter plays again, Backspace the
-  // menu.
+  // the menu (asking first too), I How to play (opening and shutting it, the
+  // others waiting while it is open); none of them under the pause card. On
+  // the cleared-deck card Space or Enter plays again, Backspace the menu.
   if (window.GameShell && GameShell.menuKeys) {
     GameShell.menuKeys({
       active: function () { return state === "menu"; },
@@ -1182,10 +1212,15 @@
       start: "#playBtn", space: true
     });
     GameShell.menuKeys({
-      active: function () { return state === "play" && overlay.hidden && !PAUSE.isPaused(); },
-      groups: [{ sel: "#addBtn", keys: ["a"] }, { sel: "#hintBtn", keys: ["h"] }, { sel: "#newBtn", keys: ["n"] }, { sel: "#menuBtn", keys: ["backspace"] },
-        { sel: ".rules > summary", keys: ["i"], caps: false }]   // (I opens or shuts How to play, its key on its line)
+      active: function () { return state === "play" && overlay.hidden && !PAUSE.isPaused() && !rulesEl.open; },
+      groups: [{ sel: "#addBtn", keys: ["a"] }, { sel: "#hintBtn", keys: ["h"] }, { sel: "#newBtn", keys: ["n"] }, { sel: "#menuBtn", keys: ["backspace"] }]
     });
+    GameShell.menuKeys({
+      active: function () { return state === "play" && overlay.hidden && !PAUSE.isPaused(); },
+      groups: [{ sel: ".rules > summary", keys: ["i"], caps: false }]   // (I opens or shuts How to play, its key on its line)
+    });
+    // (and Space or Enter is How to play's Got it, as Hash's other start keys are)
+    GameShell.menuKeys({ active: function () { return state === "play" && overlay.hidden && !PAUSE.isPaused() && rulesEl.open; }, start: "#rulesClose", space: true });
     GameShell.menuKeys({ active: function () { return state === "play" && !overlay.hidden; }, start: "#ovBtn", space: true, groups: [{ sel: "#ovMenu", keys: ["backspace"] }] });
   }
 
