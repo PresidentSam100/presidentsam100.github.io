@@ -36,7 +36,7 @@ const MENUS = {
   "jackblack/": { keys: ["2", "1"], enter: true },
   "dead-end/": { keys: ["2", "1"], enter: true },             // (L leaves for the maze editor)
   "toy-tanks/": { keys: [], enter: true },                     // (the arrows walk the grid of missions, any of the 100; L opens the mission editor: toy-tanks.js, toy-tanks-editor.js)
-  "metazac/": { keys: ["1", "2", "3", "4"] },
+  "metazac/": { keys: ["1", "2", "3", "4", "c", "l"] },   // (+ − × ÷ on or off; the Classic and Layers tickets)
   "steamfitter/": { keys: ["1", "2", "3"] },
   "2048/": { keys: ["2", "1"] },
   "klondike/": { keys: ["t", "d"] },

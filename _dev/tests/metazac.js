@@ -10,7 +10,8 @@
 // 100 lives, a balloon that gets away costing its layers; the dart storm
 // recharges in 30 s; V and M work from the answer box; the carnival's pennant.
 // The map fills the window's height, sharp at its size, and the start card
-// fits over it whole, never scrolling inside.
+// fits over it whole, never scrolling inside. Two modes, Classic and
+// Layers (a sum peels a balloon a layer, pink down to red), on tickets.
 const HOOK = ["  function endGame() {", "  window.__mz = { end: function () { endGame(); }, make: function () { return makeProblem(); },\n" +
   "    spawn: function () { spawnBloon(); return bloons[bloons.length - 1].ans; }, score: function () { return score; },\n" +
   "    points: function () { return typeof points === 'undefined' ? [] : points.map(function (p) { return { x: p.x, y: p.y, n: p.n, t: p.t }; }); } };\n  function endGame() {"];
@@ -416,24 +417,145 @@ module.exports = async ({ browser, base, check, lib }) => {
     for (const [w, h, t, dpr, tall] of SIZES) {
       const c = await lib.newContext(browser, Object.assign({ viewport: { width: w, height: h }, deviceScaleFactor: dpr || 1 }, t || {}));
       const q = await lib.open(c, base, "games/metazac/");
-      const m = await q.evaluate(() => {
-        const R = (e) => e.getBoundingClientRect(), o = document.getElementById("overlay-start"), cv = document.getElementById("game");
-        const map = R(cv), card = R(o.querySelector(".board")), fixed = getComputedStyle(o).position === "fixed";
+      // (each mode's card: Layers' words run longer)
+      for (const mode of ["classic", "layers"]) {
+        if (mode === "layers") { await q.evaluate(() => { const b = document.getElementById("mode-layers"); if (b) b.click(); }); await q.waitForTimeout(100); }
+        const m = await q.evaluate(() => {
+          const R = (e) => e.getBoundingClientRect(), o = document.getElementById("overlay-start"), cv = document.getElementById("game");
+          const map = R(cv), card = R(o.querySelector(".board")), fixed = getComputedStyle(o).position === "fixed";
           const under = [...document.querySelectorAll(".nav-back-games, .gs-corner > *")].filter((e) => { const r = R(e); return r.width && r.left < card.right && r.right > card.left && r.top < card.bottom && r.bottom > card.top; }).length;
-        const room = fixed ? { top: 0, bottom: innerHeight } : map;
-        return { map: Math.round(map.width) + "x" + Math.round(map.height), below: Math.round(innerHeight - map.bottom), scroll: o.scrollHeight - o.clientHeight,
-          inside: card.top >= room.top - 1 && card.bottom <= room.bottom + 1, over: fixed ? "window" : "map",
-          sharp: +(cv.width / (cv.clientWidth * devicePixelRatio)).toFixed(2), page: document.documentElement.scrollHeight - innerHeight, under };
-      });
-      const key = w + "x" + h;
-      seen[key] = m;
-      if (m.scroll > 1 || !m.inside || m.page > 0 || m.under || Math.abs(m.sharp - 1) > 0.03 || (tall && m.below > 17)) bad[key] = m;
+          const room = fixed ? { top: 0, bottom: innerHeight } : map;
+          return { map: Math.round(map.width) + "x" + Math.round(map.height), below: Math.round(innerHeight - map.bottom), scroll: o.scrollHeight - o.clientHeight,
+            inside: card.top >= room.top - 1 && card.bottom <= room.bottom + 1, over: fixed ? "window" : "map",
+            sharp: +(cv.width / (cv.clientWidth * devicePixelRatio)).toFixed(2), page: document.documentElement.scrollHeight - innerHeight, under };
+        });
+        const key = w + "x" + h + " " + mode;
+        seen[key] = m;
+        if (m.scroll > 1 || !m.inside || m.page > 0 || m.under || Math.abs(m.sharp - 1) > 0.03 || (tall && m.below > 17)) bad[key] = m;
+      }
       errs.push(...q.errs);
       await c.close();
     }
     check("metazac: the map fills the window's height on a laptop or a monitor (1707x890 at 150%, 1920x940, 1920x1040, 2560x1300, 1536x730, 1440x780, 1366x657, 1280x600), drawn sharp at its size; the start card fits whole over it (or the window), below the corner buttons, and never scrolls; the page doesn't scroll (also 1280x720, 1280x900, 1024x768, 1024x600, 800x600, phones on their side down to 640x360)",
       Object.keys(bad).length === 0, Object.keys(bad).length ? bad : seen);
     check("metazac (map size): no page errors", errs.length === 0, errs);
+  }
+
+  // ---- two modes, on tickets on the start card: Classic (a sum pops a
+  // balloon) and Layers (a sum peels it a layer, pink to yellow, green, blue
+  // and red, each slower, then it pops), C and L, the one picked remembered,
+  // each with its own best in the Best box. In Layers each colour's sums
+  // come from its fifth of the card's ranges (red the bottom, pink the top),
+  // a balloon that gets away costs the layers it has left, a storm's dart
+  // peels one layer, and balloons come further apart (by the layers a
+  // balloon has on average by now)
+  {
+    const HOOK3 = ["  function endGame() {", "  window.__lz = { make: function (t) { return makeProblem(t); },\n" +
+      "    gap: function (t) { var g = gameTime; gameTime = t; var r = spawnGap(); gameTime = g; return r; },\n" +
+      "    spawnAs: function (c) { spawnBloon(); var b = bloons[bloons.length - 1]; b.color = c; b.speed = COLORS[c].speed; var p = freshProblem(mode === 'layers' ? TIER[c] : null, b); b.ans = p.ans; b.text = p.text; return b.ans; },\n" +
+      "    live: function () { return bloons.filter(function (b) { return !b.popping; }).map(function (b) { return { color: b.color, ans: b.ans, text: b.text, speed: b.speed }; }); },\n" +
+      "    bursts: function () { return bursts.length; }, score: function () { return score; }, lives: function () { return lives; },\n" +
+      "    toExit: function () { bloons.forEach(function (b) { if (!b.popping) b.dist = TOTAL - 1; }); }, hold: function () { spawnTimer = 1e9; } };\n  function endGame() {"];
+    // [low, high] of a colour's fifth of a range (tier 0 red .. 4 pink)
+    const fifth = (mn, mx, t) => { const n = mx - mn + 1, lo = Math.min(mx, mn + Math.floor(n * t / 5)); return [lo, Math.max(lo, Math.min(mx, mn + Math.ceil(n * (t + 1) / 5) - 1))]; };
+    const inB = (v, b) => v >= b[0] && v <= b[1];
+    // is a sum (the card's default ranges) drawn from tier t's fifths?
+    const fits = (text, ans, t) => {
+      const A = fifth(2, 100, t), M1 = fifth(2, 12, t), M2 = fifth(2, 100, t);
+      let m;
+      if ((m = /^(\d+) \+ (\d+)$/.exec(text))) return inB(+m[1], A) && inB(+m[2], A);
+      if ((m = /^(\d+) − (\d+)$/.exec(text))) return inB(+m[2], A) && inB(ans, A);
+      if ((m = /^(\d+) × (\d+)$/.exec(text))) return inB(+m[1], M1) && inB(+m[2], M2);
+      if ((m = /^(\d+) \/ (\d+)$/.exec(text))) return (inB(+m[2], M1) && inB(ans, M2)) || (inB(+m[2], M2) && inB(ans, M1));
+      return false;
+    };
+    const c = await lib.newContext(browser);
+    const q = await lib.open(c, base, "games/metazac/", { before: async (pg) => {
+      await pg.addInitScript(STEPPED);
+      await pg.addInitScript(() => { try { if (!sessionStorage.getItem("__lz_seeded")) { sessionStorage.setItem("__lz_seeded", "1"); localStorage.setItem("metazac_best", "50"); localStorage.setItem("metazac_best_layers", "7"); } } catch (e) {} });
+      await lib.injectScript(pg, "games/metazac/game.js", [HOOK3]);
+    } });
+    const menu = () => q.evaluate(() => ({ classic: document.getElementById("mode-classic").getAttribute("aria-pressed"), layers: document.getElementById("mode-layers").getAttribute("aria-pressed"),
+      best: document.getElementById("best-val").textContent, cls: document.documentElement.classList.contains("mz-layers"),
+      how: document.querySelector("#overlay-start .board > p:not(.power-note)").innerText.replace(/\s+/g, " "), focus: document.activeElement && document.activeElement.id,
+      caps: [document.getElementById("mode-classic").getAttribute("data-gs-key"), document.getElementById("mode-layers").getAttribute("data-gs-key")] }));
+    const r = { first: await menu() };
+    await q.click("#mode-layers"); r.clicked = await menu();
+    await q.keyboard.press("c"); r.c = await menu();
+    await q.keyboard.press("l"); r.l = await menu();
+    await q.reload({ waitUntil: "domcontentloaded" }); await q.waitForSelector(".mute-toggle"); await q.waitForTimeout(300);
+    r.reloaded = await menu();
+    check("metazac: the start card's tickets pick Classic (the first time) or Layers, by a click or C and L (keycaps on them), the card's words and the Best box following (each mode's own best: 50 and 7), the click leaving no ticket focused; the mode picked is there again next time",
+      r.first.classic === "true" && r.first.layers === "false" && r.first.best === "50" && !r.first.cls && /pop the closest/.test(r.first.how) && !/peel/.test(r.first.how) &&
+      r.clicked.layers === "true" && r.clicked.classic === "false" && r.clicked.best === "7" && r.clicked.cls && /peels the closest/.test(r.clicked.how) && r.clicked.focus !== "mode-layers" &&
+      r.c.classic === "true" && r.c.best === "50" && r.l.layers === "true" && r.l.best === "7" && /^c$/i.test(r.first.caps[0]) && /^l$/i.test(r.first.caps[1]) &&
+      r.reloaded.layers === "true" && r.reloaded.best === "7", r);
+
+    // each colour's sums from its fifth of the ranges; Classic's from the whole
+    const sums = await q.evaluate(() => { const out = {}; for (const t of [0, 2, 4, "all"]) { out[t] = []; for (let i = 0; i < 300; i++) out[t].push(__lz.make(t === "all" ? undefined : t)); } return out; });
+    const offBand = [0, 2, 4].map((t) => sums[t].filter((s) => !fits(s.text, s.ans, t)).slice(0, 3));
+    const wide = sums.all.filter((s) => !fits(s.text, s.ans, 0)).length > 50 && sums.all.filter((s) => !fits(s.text, s.ans, 4)).length > 50;
+    check("metazac (Layers): each colour's sums come from its fifth of the card's ranges (red 2 to 21 plus 2 to 21, 2 to 4 times 2 to 21; pink 81 to 100, 10 to 12 times 81 to 100), Classic's from the whole ranges",
+      offBand.every((x) => !x.length) && wide, { offBand, wide });
+
+    // a pink peeled down to red and popped: a colour down and slower each
+    // time, a new sum from that colour's fifth, its points each time, a burst
+    // left where the dart hit; the best saved for Layers only
+    await q.keyboard.press("Enter"); await q.evaluate(() => { __lz.hold(); __frames(2); });
+    let ans = await q.evaluate(() => __lz.spawnAs("pink"));
+    await q.evaluate(() => __frames(30));
+    const steps = [];
+    for (let i = 0; i < 5; i++) {
+      await q.keyboard.type(String(ans)); await q.keyboard.press("Enter");
+      const s = await q.evaluate(() => { __frames(2); return { live: __lz.live(), score: __lz.score(), bursts: __lz.bursts() }; });
+      steps.push(s);
+      if (s.live.length) ans = s.live[0].ans;
+    }
+    const COL = [["yellow", 160, 3], ["green", 125, 2], ["blue", 95, 1], ["red", 70, 0]];
+    const peeled = COL.every(([col, sp, t], i) => steps[i].live.length === 1 && steps[i].live[0].color === col && steps[i].live[0].speed === sp && fits(steps[i].live[0].text, steps[i].live[0].ans, t)) &&
+      steps[0].bursts === 1 && steps[4].live.length === 0 && steps.map((s) => s.score).join() === "5,9,12,14,15";
+    const bests = await q.evaluate(() => [localStorage.getItem("metazac_best"), localStorage.getItem("metazac_best_layers"), document.getElementById("best-val").textContent]);
+    check("metazac (Layers): a pink takes five answers: each peels it a colour down (yellow, green, blue, red), slower, with a new sum from that colour's fifth, for that colour's points (5, 4, 3, 2, 1: 15), a burst left where the dart hit; then it pops. The best is saved for Layers alone",
+      peeled && bests[0] === "50" && bests[1] === "15" && bests[2] === "15", { steps, bests });
+
+    // one that gets away costs the layers it has left; a storm's dart peels a layer
+    const esc = await q.evaluate(() => { __lz.spawnAs("yellow"); __frames(2); const l0 = __lz.lives(); __lz.toExit(); __frames(3); return [l0, __lz.lives()]; });
+    const storm = await q.evaluate(() => { __lz.spawnAs("pink"); __frames(2); return __lz.score(); });
+    await q.keyboard.press(" ");
+    const after = await q.evaluate(() => { __frames(90); return { live: __lz.live().length, score: __lz.score() }; });
+    check("metazac (Layers): a yellow that gets away costs 4 lives; a dart storm's five darts peel a lone pink layer by layer till it pops (15 points)",
+      esc[1] === esc[0] - 4 && after.live === 0 && after.score === storm + 15, { esc, storm, after });
+
+    // balloons come further apart in Layers; Classic's sums pop at once
+    const gaps = await q.evaluate(() => [+__lz.gap(0).toFixed(3), +__lz.gap(70).toFixed(3)]);
+    await q.evaluate(() => { localStorage.setItem("metazac_mode", "classic"); });
+    await q.reload({ waitUntil: "domcontentloaded" }); await q.waitForSelector(".mute-toggle"); await q.waitForTimeout(300);
+    await q.keyboard.press("Enter"); await q.evaluate(() => { __lz.hold(); __frames(2); });
+    const cgap = await q.evaluate(() => [+__lz.gap(0).toFixed(3), +__lz.gap(70).toFixed(3)]);
+    const cans = await q.evaluate(() => { const a = __lz.spawnAs("pink"); __frames(30); return a; });
+    await q.keyboard.type(String(cans)); await q.keyboard.press("Enter");
+    const classic = await q.evaluate(() => { __frames(2); return { live: __lz.live().length, score: __lz.score(), bursts: __lz.bursts() }; });
+    check("metazac: the next balloon comes 3.2 s on in Classic, in Layers by the layers a balloon has on average by now (4.8 s at first, red and blue; 3 x Classic's once pinks come); in Classic a pink's sum pops it at once (5 points, nothing peeled)",
+      gaps[0] === 4.8 && Math.abs(gaps[1] - 3 * cgap[1]) < 0.01 && cgap[0] === 3.2 && classic.live === 0 && classic.score === 5 && classic.bursts === 0, { gaps, cgap, classic });
+    check("metazac (modes): no page errors", q.errs.length === 0, q.errs);
+    await c.close();
+  }
+
+  // ---- on a phone the tickets are tapped (no keycaps), and fit the card
+  {
+    const { devices } = require("@playwright/test");
+    const c = await lib.newContext(browser, Object.assign({}, devices["Pixel 7"], { viewport: { width: 360, height: 640 } }));
+    const q = await lib.open(c, base, "games/metazac/");
+    await q.tap("#mode-layers"); await q.waitForTimeout(150);
+    const m = await q.evaluate(() => {
+      const card = document.querySelector("#overlay-start .board").getBoundingClientRect();
+      const t = [...document.querySelectorAll(".mode")].map((b) => { const r = b.getBoundingClientRect(); return { l: r.left, r: r.right, h: r.height, cap: getComputedStyle(b, "::after").display }; });
+      return { layers: document.getElementById("mode-layers").getAttribute("aria-pressed"), cls: document.documentElement.classList.contains("mz-layers"), t, card: [card.left, card.right] };
+    });
+    check("metazac (phone): a tap on Layers picks it; the tickets sit inside the card, side by side, no keycaps",
+      m.layers === "true" && m.cls && m.t.every((x) => x.l >= m.card[0] && x.r <= m.card[1] && x.cap === "none" && x.h < 50), m);
+    check("metazac (phone tickets): no page errors", q.errs.length === 0, q.errs);
+    await c.close();
   }
 
   await ctx.close();

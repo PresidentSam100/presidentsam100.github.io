@@ -60,14 +60,23 @@
         <div class="overlay" id="overlay-start">
           <div class="board">
           <h2>Metazac 🎈➗</h2>
+          <!-- the two ways to play: a sum pops a balloon, or peels it a layer -->
+          <div class="modes" role="group" aria-label="Game mode">
+            <button type="button" class="mode" id="mode-classic" aria-pressed="true">Classic</button>
+            <button type="button" class="mode" id="mode-layers" aria-pressed="false">Layers</button>
+          </div>
           <p>
-            Balloons carry math problems down the track. Type an answer to pop
-            the closest matching one before it escapes. Of your 100 lives, an
-            escape costs 1 (red) to 5 (pink). Faster colors give more points!
+            Balloons carry math problems down the track.
+            <span class="only-classic">Type an answer to pop the closest matching one before it escapes.</span>
+            <span class="only-layers">An answer peels the closest matching one a layer: pink, yellow, green,
+            blue, red, each slower with an easier sum, till it pops.</span>
+            Of your 100 lives, an escape costs 1 (red) to 5 (pink). Faster colors give more points!
           </p>
           <p class="power-note">
-            <span class="gs-keys"><kbd class="gs-kbd">Space</kbd></span><span class="gs-touch">The dart button</span> throws a <b>dart storm</b>: the monkey pops the 5 balloons
-            nearest the exit, one at a time. It recharges in 30 seconds.
+            <span class="gs-keys"><kbd class="gs-kbd">Space</kbd></span><span class="gs-touch">The dart button</span> throws a <b>dart storm</b>:
+            <span class="only-classic">the monkey pops the 5 balloons nearest the exit, one at a time.</span>
+            <span class="only-layers">the monkey peels 5 layers off the balloons nearest the exit, one at a time.</span>
+            It recharges in 30 seconds.
           </p>
           <div class="settings">
             <div class="opt">

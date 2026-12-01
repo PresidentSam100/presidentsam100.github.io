@@ -1,6 +1,16 @@
 (function () {
   var W = 900, H = 600;
-  var BEST_KEY = "metazac_best";
+  // Two ways to play. Classic: a balloon's sum pops it. Layers, as in Bloons:
+  // a sum peels a balloon one layer (pink to yellow, green, blue and red,
+  // then it pops), each slower, and each colour's sums come from its own
+  // fifth of the ranges set on the card, red's the bottom fifth, pink's the
+  // top (makeProblem). Each mode keeps its own best; the one last picked is
+  // remembered.
+  var mode = "classic";
+  var MODE_KEY = "metazac_mode";
+  var BEST_KEYS = { classic: "metazac_best", layers: "metazac_best_layers" };
+  var PEEL = { pink: "yellow", yellow: "green", green: "blue", blue: "red" };
+  var TIER = { red: 0, blue: 1, green: 2, yellow: 3, pink: 4 };
 
   var canvas = document.getElementById("game");
   var ctx = canvas.getContext("2d");
@@ -92,6 +102,9 @@
   var START_LIVES = 100;
 
   var bloons = [];
+  // the outer layers peeled off in Layers, bursting where the dart hit:
+  // { x, y, color, pop } (pop as a balloon's: below 0 while the dart flies)
+  var bursts = [];
   // Zetamac-style ranges. Subtraction reuses addition's ranges (in
   // reverse); division reuses multiplication's (in reverse).
   var config = {
@@ -174,8 +187,21 @@
     tone(196, 196, 0.6, "triangle", 0.28, 0.46);
   }
 
-  // Build a problem from the configured ranges (Zetamac rules).
-  function makeProblem() {
+  // A number from a range set on the card: the whole of it, or (Layers) a
+  // colour's fifth of it, tier 0 (red) the bottom fifth up to 4 (pink) the
+  // top, so a pink's 2 to 12 times 2 to 100 is 10 to 12 times 81 to 100 and
+  // a red's 2 to 4 times 2 to 21
+  function pick(mn, mx, tier) {
+    if (tier == null) return randInt(mn, mx);
+    var n = mx - mn + 1;
+    var lo = Math.min(mx, mn + Math.floor(n * tier / 5));
+    var hi = Math.max(lo, Math.min(mx, mn + Math.ceil(n * (tier + 1) / 5) - 1));
+    return randInt(lo, hi);
+  }
+
+  // Build a problem from the configured ranges (Zetamac rules), from the
+  // whole of each range, or a colour's fifth of it (tier, Layers).
+  function makeProblem(tier) {
     var ops = [];
     if (config.add.on) ops.push("add");
     if (config.sub.on) ops.push("sub");
@@ -185,26 +211,26 @@
     var op = ops[randInt(0, ops.length - 1)];
     var a, b, ans, text, sum, prod;
     if (op === "add") {
-      a = randInt(config.add.min1, config.add.max1);
-      b = randInt(config.add.min2, config.add.max2);
+      a = pick(config.add.min1, config.add.max1, tier);
+      b = pick(config.add.min2, config.add.max2, tier);
       ans = a + b; text = a + " + " + b;
     } else if (op === "sub") {
-      a = randInt(config.add.min1, config.add.max1);
-      b = randInt(config.add.min2, config.add.max2);
+      a = pick(config.add.min1, config.add.max1, tier);
+      b = pick(config.add.min2, config.add.max2, tier);
       sum = a + b; // show the sum minus one operand → other operand
       if (Math.random() < 0.5) { ans = b; text = sum + " − " + a; }
       else { ans = a; text = sum + " − " + b; }
     } else if (op === "mul") {
-      a = randInt(config.mul.min1, config.mul.max1);
-      b = randInt(config.mul.min2, config.mul.max2);
+      a = pick(config.mul.min1, config.mul.max1, tier);
+      b = pick(config.mul.min2, config.mul.max2, tier);
       ans = a * b; text = a + " × " + b;
     } else {
       // never divide by 0 ("0 / 0" has no one answer): re-roll a pair of
       // zeros, and divide by whichever operand isn't 0
       var tries = 0;
       do {
-        a = randInt(config.mul.min1, config.mul.max1);
-        b = randInt(config.mul.min2, config.mul.max2);
+        a = pick(config.mul.min1, config.mul.max1, tier);
+        b = pick(config.mul.min2, config.mul.max2, tier);
       } while (a === 0 && b === 0 && ++tries < 20);
       prod = a * b; // show the product divided by one operand → other
       if (a === 0 && b === 0) { ans = 0; text = "0 × 0"; }   // both ranges are just 0: nothing to divide by
@@ -267,25 +293,47 @@
     if (saved.div) chk("div-on", saved.div.on);
   }
 
-  function pickColor() {
+  // the colours a new balloon can be by now
+  function colorPool() {
     var pool = ["red", "blue"];
     if (gameTime > 16) pool.push("green");
     if (gameTime > 38) pool.push("yellow");
     if (gameTime > 66) pool.push("pink");
+    return pool;
+  }
+  function pickColor() {
+    var pool = colorPool();
     return pool[randInt(0, pool.length - 1)];
+  }
+  // The time to the next balloon. In Layers a balloon takes as many answers
+  // as it has layers, so they come further apart, by the layers a balloon
+  // has on average by now (1.5 at first, 3 once pinks come): about as many
+  // sums a second as Classic asks, most of them easier.
+  function spawnGap() {
+    var gap = Math.max(1.0, 3.2 - gameTime / 45);
+    if (mode !== "layers") return gap;
+    var pool = colorPool(), layers = 0;
+    for (var i = 0; i < pool.length; i++) layers += COLORS[pool[i]].lives;
+    return gap * layers / pool.length;
+  }
+
+  // A sum for a balloon (a colour's, in Layers) whose answer no other
+  // balloon on the map has, so a typed answer is never ambiguous. Popping
+  // balloons no longer count, nor the balloon itself (a peeled one's new sum).
+  function freshProblem(tier, self) {
+    var used = {};
+    for (var i = 0; i < bloons.length; i++) {
+      if (!bloons[i].popping && bloons[i] !== self) used[bloons[i].ans] = true;
+    }
+    var prob = makeProblem(tier);
+    var tries = 0;
+    while (used[prob.ans] && tries < 80) { prob = makeProblem(tier); tries++; }
+    return prob;
   }
 
   function spawnBloon() {
     var color = pickColor();
-    // Keep answers unique among balloons currently on screen, so a typed
-    // answer is never ambiguous. Popping balloons no longer count.
-    var used = {};
-    for (var i = 0; i < bloons.length; i++) {
-      if (!bloons[i].popping) used[bloons[i].ans] = true;
-    }
-    var prob = makeProblem();
-    var tries = 0;
-    while (used[prob.ans] && tries < 40) { prob = makeProblem(); tries++; }
+    var prob = freshProblem(mode === "layers" ? TIER[color] : null);
     bloons.push({
       dist: 0,
       color: color,
@@ -301,6 +349,7 @@
 
   function reset() {
     bloons = [];
+    bursts = [];
     darts = [];
     points = [];
     power = { left: 0, timer: 0, cd: 0 };   // ready from the start
@@ -318,18 +367,32 @@
     livesEl.textContent = String(lives);
   }
 
+  // A right answer (or a storm's dart): the monkey's dart hits the balloon
+  // for its colour's points. It pops; or in Layers, one with a layer under
+  // (not a red) bursts its outer one where the dart lands and carries on a
+  // colour down, slower, with a new sum from that colour's easier fifth.
   function popBloon(b) {
-    b.popping = true;
-    b.pop = -DART_TIME / 0.18;   // negative while the monkey's dart is in the air
+    var under = mode === "layers" && PEEL[b.color];
     darts.push({ x0: MONKEY.x, y0: MONKEY.y, x1: b.x, y1: b.y, t: 0 });
     monkey.angle = Math.atan2(b.y - MONKEY.y, b.x - MONKEY.x);
     monkey.throwT = 1;
     playPop();
     score += COLORS[b.color].pts;
     addPoints(b);
+    if (under) {
+      bursts.push({ x: b.x, y: b.y, color: b.color, pop: -DART_TIME / 0.18 });
+      b.color = under;
+      b.speed = COLORS[under].speed;
+      var prob = freshProblem(TIER[under], b);
+      b.ans = prob.ans;
+      b.text = prob.text;
+    } else {
+      b.popping = true;
+      b.pop = -DART_TIME / 0.18;   // negative while the monkey's dart is in the air
+    }
     if (score > best) {
       best = score;
-      try { localStorage.setItem(BEST_KEY, String(best)); } catch (e) {}
+      try { localStorage.setItem(BEST_KEYS[mode], String(best)); } catch (e) {}
     }
     updateHud();
   }
@@ -378,7 +441,7 @@
       spawnTimer -= dt;
       if (spawnTimer <= 0) {
         spawnBloon();
-        spawnTimer = Math.max(1.0, 3.2 - gameTime / 45);
+        spawnTimer = spawnGap();
       }
       // the dart storm: a throw every POWER_GAP s at the bloon nearest the exit
       if (power.left > 0) {
@@ -419,6 +482,10 @@
         }
         // already game over: balloon just drifts off, no penalty
       }
+    }
+    for (var u = bursts.length - 1; u >= 0; u--) {
+      bursts[u].pop += dt / 0.18;
+      if (bursts[u].pop >= 1) bursts.splice(u, 1);
     }
     if (leakFlash > 0) leakFlash = Math.max(0, leakFlash - dt * 2.2);
 
@@ -935,6 +1002,13 @@
     // draw furthest-along last so urgent balloons sit on top
     var sorted = bloons.slice().sort(function (a, b) { return a.dist - b.dist; });
     for (var i = 0; i < sorted.length; i++) drawBloon(sorted[i]);
+    for (var j = 0; j < bursts.length; j++) {
+      if (bursts[j].pop < 0) continue;
+      ctx.save();
+      ctx.translate(bursts[j].x, bursts[j].y);
+      drawPop(COLORS[bursts[j].color], bursts[j].pop);
+      ctx.restore();
+    }
     drawDarts();
     drawPoints();
     if (leakFlash > 0) {
@@ -1053,6 +1127,7 @@
   function goToMenu() {
     state = "start";
     bloons = [];
+    bursts = [];
     darts = [];
     power = { left: 0, timer: 0, cd: 0 };
     score = 0;
@@ -1106,11 +1181,36 @@
     if (e.key === "Enter") return tag === "BUTTON" || tag === "A";
     return tag === "BUTTON" || tag === "LABEL" || (tag === "INPUT" && /^(checkbox|radio)$/i.test(t.type));
   }
-  // Start-card keys, shown beside the ticks: 1 2 3 4 switch + − × ÷ on or off
-  // (Enter or Space starts, as before; a number box keeps its digits)
+  // The mode tickets: Classic or Layers, picked for the next game (and
+  // remembered), the Best box showing that mode's best. A click leaves no
+  // ticket focused, so the next Enter or Space still starts.
+  var modeBtns = { classic: document.getElementById("mode-classic"), layers: document.getElementById("mode-layers") };
+  function setMode(m, keep) {
+    mode = m === "layers" ? "layers" : "classic";
+    document.documentElement.classList.toggle("mz-layers", mode === "layers");
+    Object.keys(modeBtns).forEach(function (k) { if (modeBtns[k]) modeBtns[k].setAttribute("aria-pressed", String(k === mode)); });
+    best = 0;
+    try { best = parseInt(localStorage.getItem(BEST_KEYS[mode]) || "0", 10) || 0; } catch (e) {}
+    if (keep) { try { localStorage.setItem(MODE_KEY, mode); } catch (e) {} }
+    updateHud();
+    fitCards();   // (the card's words for each mode differ in length)
+  }
+  Object.keys(modeBtns).forEach(function (k) {
+    var btn = modeBtns[k];
+    if (!btn) return;
+    btn.addEventListener("mousedown", function (e) { e.preventDefault(); });
+    btn.addEventListener("click", function () { if (state === "start") setMode(k, true); });
+  });
+
+  // Start-card keys, shown beside the ticks: 1 2 3 4 switch + − × ÷ on or off,
+  // and on the tickets: C Classic, L Layers (Enter or Space starts, as
+  // before; a number box keeps its digits)
   if (window.GameShell && GameShell.menuKeys) GameShell.menuKeys({
     active: function () { return state === "start"; },
-    groups: [{ sel: "#add-on, #sub-on, #mul-on, #div-on", into: function (box) { return box.parentNode; } }]
+    groups: [
+      { sel: "#add-on, #sub-on, #mul-on, #div-on", into: function (box) { return box.parentNode; } },
+      { sel: "#mode-classic, #mode-layers", keys: ["c", "l"] }
+    ]
   });
   // The ranges are typed: A puts the cursor in the addition's first box and
   // X (for ×; M is the sound's) in the multiplication's, the keycap after
@@ -1227,15 +1327,20 @@
 
   // The start and game-over cards lie over the map (or, a small map, over
   // the whole window). Where that's too short for one as it is, it closes up
-  // (snug, styles.css) so it fits whole rather than scrolling. (A card that
-  // hangs down past the map, on a phone, never runs short.) Measured as a
-  // card shows, on a resize and once the lettering has come (a hidden card
-  // has no size to measure).
+  // (snug, styles.css) so it fits whole rather than scrolling; and where the
+  // map is too short even then, the card takes the whole window (whole), as
+  // a small map's does. (A card that hangs down past the map, on a phone,
+  // never runs short.) Measured as a card shows, as the mode is picked (the
+  // words differ), on a resize and once the lettering has come (a hidden
+  // card has no size to measure).
   function fitCards() {
     [overlayStart, overlayOver].forEach(function (o) {
-      o.classList.remove("snug");
+      o.classList.remove("snug", "whole");
       if (o.classList.contains("hidden")) return;
-      if (o.scrollHeight > o.clientHeight + 1) o.classList.add("snug");
+      var short = function () { return o.scrollHeight > o.clientHeight + 1; };
+      if (!short()) return;
+      o.classList.add("snug");
+      if (short() && getComputedStyle(o).position === "absolute") o.classList.add("whole");
     });
   }
   fitCards();
@@ -1244,7 +1349,9 @@
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitCards);
   if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener("loadingdone", fitCards);
 
-  try { best = parseInt(localStorage.getItem(BEST_KEY) || "0", 10) || 0; } catch (e) {}
+  var lastMode = null;
+  try { lastMode = localStorage.getItem(MODE_KEY); } catch (e) {}
+  setMode(lastMode);
   loadConfig();
   input.disabled = true; // enabled only once a game starts
   updateHud();
