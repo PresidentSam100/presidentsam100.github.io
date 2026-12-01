@@ -656,6 +656,16 @@
       box-shadow: 0 5px 0 var(--ink);
       text-shadow: var(--outline);
     }
+    /* a map too short for a card as it is (game.js measures it: fitCards):
+       the card goes wider, so each sum's ranges sit on its own line, and
+       closes up its spacing, so it fits over the map whole instead of
+       scrolling inside it */
+    .overlay.snug { padding: 0.5rem; }
+    .overlay.snug .board { max-width: 640px; gap: 0.45rem; padding: 1rem 1.1rem 0.85rem; }
+    .overlay.snug h2 { font-size: 1.95rem; margin-top: 0.1rem; }
+    .overlay.snug p { line-height: 1.35; max-width: 560px; }
+    .overlay.snug .power-note { padding: 0.3rem 0.7rem; }
+    .overlay.snug .settings { max-width: 600px; gap: 0.35rem; padding: 0.5rem 0.85rem; }
     /* the stacked page under 1200 px wide: the sign starts below the corner
        buttons' row (← Games lay over it); and where the map is smaller than
        the start card, the card hangs down past it (over the answer box, off
@@ -665,24 +675,26 @@
       .overlay { bottom: auto; min-height: 100%; overflow: visible; align-items: flex-start; }
     }
 
-    /* a laptop's short window: the page stacked is 953 px tall, so starting a
-       game (the answer box takes the focus) scrolled it, at 1366 x 768 the
-       whole top row with the stats out of sight. Here the map goes on the
-       left, as tall as the window lets it (never over 900 x 600), and the
-       sign, stats, answer box and hint stand in a column on its right, so the
-       whole page fits and nothing scrolls. Below the corner buttons' row: the
-       top padding keeps ← Games off the map and the pause button off the sign.
-       So for any window, mouse or touch, as wide as it is tall or wider and
-       under 960 px tall: a short laptop window, a narrow one (800 x 600), a
-       tablet or a phone on its side. (Upright screens keep the stacked page.) */
-    @media (min-width: 600px) and (max-height: 960px) and (min-aspect-ratio: 1/1) {
+    /* a window as wide as it is tall or wider (a laptop, a monitor, a tablet
+       or a phone on its side): the map goes on the left, as tall as the
+       window lets it, and the sign, stats, answer box and hint stand in a
+       column on its right, so the whole page fits and nothing scrolls (the
+       page stacked was 953 px tall: starting a game, the answer box taking
+       the focus, scrolled the stats out of sight on a laptop). The map grows
+       with the window, past the 900 x 600 it's drawn in (game.js keeps it
+       sharp), so a big screen's map isn't a small one in the middle. Below
+       the corner buttons' row: the top padding keeps ← Games off the map and
+       the pause button off the sign. (Upright screens keep the stacked page.) */
+    @media (min-width: 600px) and (min-aspect-ratio: 1/1) {
       .wrap {
         --pad-top: 3.6rem;
         --pad-x: 1rem;
         --gap: 1.4rem;
-        --side: clamp(270px, calc(100vw - 2 * var(--pad-x) - var(--gap) - 900px), 400px);
-        /* the map's width: its height (border and all) fills the window */
-        --map: min(900px, calc((100vh - var(--pad-top) - 1rem - 8px) * 1.5 + 8px), calc(100vw - 2 * var(--pad-x) - var(--gap) - var(--side)));
+        /* the map's width where its height (border and all) fills the window */
+        --tall: calc((100vh - var(--pad-top) - 1rem - 8px) * 1.5 + 8px);
+        /* the column takes the room the map leaves, from 270 to 400 px */
+        --side: clamp(270px, calc(100vw - 2 * var(--pad-x) - var(--gap) - var(--tall)), 400px);
+        --map: min(var(--tall), calc(100vw - 2 * var(--pad-x) - var(--gap) - var(--side)));
         display: grid;
         /* (the column takes what width the map leaves, up to 400 px: a short
            screen's map is held down by the height, and the room it leaves
@@ -698,7 +710,7 @@
         height: 100vh;
         padding: var(--pad-top) var(--pad-x) 1rem;
       }
-      .stage { grid-area: stage; align-self: start; }
+      .stage { grid-area: stage; align-self: start; max-width: none; }
       .topbar { grid-area: top; flex-direction: column; align-items: flex-start; gap: 0.8rem; }
       .stats { flex-wrap: wrap; }
       .answer-row { grid-area: answer; }
@@ -710,25 +722,14 @@
       /* the pills wrap to two lines in the column: rounded boxes then */
       .subtitle, .hint { border-radius: 14px; }
       .hint { padding: 0.3rem 0.7rem; line-height: 1.45; }
-      /* a map under full size (a window under 676 px tall, or under 1225
-         wide, where the column takes its least): the start card goes wider,
-         so each sum's ranges sit on its own line, and closes up its spacing,
-         so it still fits over the map whole */
-      @media (max-height: 675px), (max-width: 1224px) {
-        .overlay { padding: 0.5rem; }
-        .board { max-width: 640px; gap: 0.45rem; padding: 1rem 1.1rem 0.85rem; }
-        .overlay h2 { font-size: 1.95rem; margin-top: 0.1rem; }
-        .overlay p { line-height: 1.35; max-width: 560px; }
-        .power-note { padding: 0.3rem 0.7rem; }
-        .settings { max-width: 600px; gap: 0.35rem; padding: 0.5rem 0.85rem; }
-      }
       /* a small map (a window up to 1000 px wide, or up to 540 tall): no
          card fits over it, so the start and end cards take the whole window;
          and under 1000 px wide the column is narrower (a smaller sign, the
          stats closer), so the map, and the sums on the balloons, keep what
          size they can */
       @media (max-width: 1000px), (max-height: 540px) {
-        .overlay { position: fixed; inset: 0; z-index: 50; min-height: 0; border-radius: 0; padding: 3.4rem 1rem 0.8rem; align-items: center; overflow-y: auto; }
+        /* (closed up or not, it starts below the corner buttons) */
+        .overlay, .overlay.snug { position: fixed; inset: 0; z-index: 50; min-height: 0; border-radius: 0; padding: 3.4rem 1rem 0.8rem; align-items: center; overflow-y: auto; }
       }
       /* a touch screen shows Pop ✓ beside the box: in a narrow column the
          box takes a row of its own, Pop ✓ and the dart button under it, so
@@ -799,8 +800,18 @@
         .power { width: 44px; height: 44px; }
         .power-face svg { width: 25px; height: 25px; }
         .hint { font-size: 0.64rem; line-height: 1.35; }
-        #overlay-start .board > p:not(.power-note) { font-size: 0.8rem; line-height: 1.3; }
-        #overlay-start .power-note { font-size: 0.75rem; }
+        #overlay-start .board > p:not(.power-note) { font-size: 0.8rem; line-height: 1.25; }
+        #overlay-start .power-note { font-size: 0.75rem; line-height: 1.25; }
+        /* the start card closes up too, so all of it fits under the corner
+           buttons */
+        .overlay, .overlay.snug { padding-top: 3rem; padding-bottom: 0.5rem; }
+      }
+      /* a small Android on its side (640 x 360): the pennant at the column's
+         foot came out 12 px below the window, so the column closes up its
+         last few pixels */
+      @media (max-height: 370px) {
+        .wrap { row-gap: 0.2rem; }
+        #pennant.foot { margin-top: 0; }
       }
     }
 

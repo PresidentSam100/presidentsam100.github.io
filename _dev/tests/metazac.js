@@ -9,6 +9,8 @@
 // a laptop's short window the page fits whole, so play never scrolls it.
 // 100 lives, a balloon that gets away costing its layers; the dart storm
 // recharges in 30 s; V and M work from the answer box; the carnival's pennant.
+// The map fills the window's height, sharp at its size, and the start card
+// fits over it whole, never scrolling inside.
 const HOOK = ["  function endGame() {", "  window.__mz = { end: function () { endGame(); }, make: function () { return makeProblem(); },\n" +
   "    spawn: function () { spawnBloon(); return bloons[bloons.length - 1].ans; }, score: function () { return score; },\n" +
   "    points: function () { return typeof points === 'undefined' ? [] : points.map(function (p) { return { x: p.x, y: p.y, n: p.n, t: p.t }; }); } };\n  function endGame() {"];
@@ -395,6 +397,43 @@ module.exports = async ({ browser, base, check, lib }) => {
       on.menu.name === "mzPennant" && on.menu.state === "running" && on.paused.state === "paused" && on.resumed.state === "running" &&
       Array.isArray(on.shape) && on.shape[0] === "none" && on.shape[1] !== "none" &&
       off.menu.name === "none" && off.paused.name === "none" && off.shape === "none", flutter);
+  }
+
+  // ---- the map fills the window's height (on a laptop or a monitor it grows
+  // past the 900 x 600 it's drawn in, once its cap, so a big screen's map was
+  // a small one in the middle), with as many pixels as the screen shows it
+  // with; and the start card fits whole over it (or over the window, a small
+  // map's): it never scrolls inside (it did by 20 px over a full-size map).
+  // The page itself never scrolls (it did by 12 px on a small Android on its
+  // side, 640 x 360), and the card never lies under the corner buttons.
+  {
+    const T = { hasTouch: true, isMobile: true };
+    // [width, height, touch, pixel density, the map as tall as the window lets it]
+    const SIZES = [[1707, 890, null, 1.5, true], [1920, 940, null, 1, true], [1920, 1040, null, 1, true], [2560, 1300, null, 1, true],
+      [1536, 730, null, 1.25, true], [1440, 780, null, 1, true], [1366, 657, null, 1, true], [1280, 600, null, 1.5, true],
+      [1280, 720], [1280, 900], [1024, 768], [1024, 600], [800, 600], [844, 390, T, 2.6], [667, 375, T, 2], [740, 360, T, 2.6], [640, 360, T, 2]];
+    const bad = {}, seen = {}, errs = [];
+    for (const [w, h, t, dpr, tall] of SIZES) {
+      const c = await lib.newContext(browser, Object.assign({ viewport: { width: w, height: h }, deviceScaleFactor: dpr || 1 }, t || {}));
+      const q = await lib.open(c, base, "games/metazac/");
+      const m = await q.evaluate(() => {
+        const R = (e) => e.getBoundingClientRect(), o = document.getElementById("overlay-start"), cv = document.getElementById("game");
+        const map = R(cv), card = R(o.querySelector(".board")), fixed = getComputedStyle(o).position === "fixed";
+          const under = [...document.querySelectorAll(".nav-back-games, .gs-corner > *")].filter((e) => { const r = R(e); return r.width && r.left < card.right && r.right > card.left && r.top < card.bottom && r.bottom > card.top; }).length;
+        const room = fixed ? { top: 0, bottom: innerHeight } : map;
+        return { map: Math.round(map.width) + "x" + Math.round(map.height), below: Math.round(innerHeight - map.bottom), scroll: o.scrollHeight - o.clientHeight,
+          inside: card.top >= room.top - 1 && card.bottom <= room.bottom + 1, over: fixed ? "window" : "map",
+          sharp: +(cv.width / (cv.clientWidth * devicePixelRatio)).toFixed(2), page: document.documentElement.scrollHeight - innerHeight, under };
+      });
+      const key = w + "x" + h;
+      seen[key] = m;
+      if (m.scroll > 1 || !m.inside || m.page > 0 || m.under || Math.abs(m.sharp - 1) > 0.03 || (tall && m.below > 17)) bad[key] = m;
+      errs.push(...q.errs);
+      await c.close();
+    }
+    check("metazac: the map fills the window's height on a laptop or a monitor (1707x890 at 150%, 1920x940, 1920x1040, 2560x1300, 1536x730, 1440x780, 1366x657, 1280x600), drawn sharp at its size; the start card fits whole over it (or the window), below the corner buttons, and never scrolls; the page doesn't scroll (also 1280x720, 1280x900, 1024x768, 1024x600, 800x600, phones on their side down to 640x360)",
+      Object.keys(bad).length === 0, Object.keys(bad).length ? bad : seen);
+    check("metazac (map size): no page errors", errs.length === 0, errs);
   }
 
   await ctx.close();

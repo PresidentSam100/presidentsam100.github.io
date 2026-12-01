@@ -12,11 +12,38 @@
   var overlayOver = document.getElementById("overlay-over");
   var overMsg = document.getElementById("over-msg");
 
-  // High-DPI crispness.
-  var dpr = Math.min(window.devicePixelRatio || 1, 2);
-  canvas.width = W * dpr;
-  canvas.height = H * dpr;
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  // Sharp at any size: the game draws in its own 900 x 600 units, and the
+  // canvas has as many pixels as the screen shows it with (its shown size,
+  // which grows with the window, times the pixel density), up to 3 per unit.
+  // Again when that changes (a resize, or the window moved to another
+  // screen); the map is painted again at the new size (map()).
+  var scale = 0;
+  function sizeCanvas() {
+    var shown = canvas.clientWidth || W;
+    var k = Math.max(0.5, Math.min(3, Math.round(shown / W * (window.devicePixelRatio || 1) * 100) / 100));
+    if (k === scale) return;
+    scale = k;
+    canvas.width = Math.round(W * k);
+    canvas.height = Math.round(H * k);
+    ctx.setTransform(canvas.width / W, 0, 0, canvas.height / H, 0, 0);
+    mapCanvas = null;
+  }
+  sizeCanvas();
+  if (window.ResizeObserver) new ResizeObserver(sizeCanvas).observe(canvas);
+  window.addEventListener("resize", sizeCanvas);
+  // (a window moved to a screen of another pixel density can keep its size:
+  // a watch on the density it has now, set again after each change)
+  function watchDensity() {
+    if (!window.matchMedia) return;
+    var mq = window.matchMedia("(resolution: " + (window.devicePixelRatio || 1) + "dppx)");
+    function moved() {
+      if (mq.removeEventListener) mq.removeEventListener("change", moved); else if (mq.removeListener) mq.removeListener(moved);
+      sizeCanvas();
+      watchDensity();
+    }
+    if (mq.addEventListener) mq.addEventListener("change", moved); else if (mq.addListener) mq.addListener(moved);
+  }
+  watchDensity();
 
   // --- track (winding polyline) ---
   var wp = [
@@ -548,9 +575,9 @@
 
   function buildMap() {
     var c = document.createElement("canvas");
-    c.width = W * dpr; c.height = H * dpr;
+    c.width = canvas.width; c.height = canvas.height;
     var g = c.getContext("2d");
-    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    g.setTransform(c.width / W, 0, 0, c.height / H, 0, 0);
     var rnd = seeded(7);
 
     // grass, with lighter and darker patches, tufts and flowers
@@ -1016,6 +1043,7 @@
     playGameOver();
     overMsg.textContent = "Final score: " + score + "  ·  best: " + best;
     overlayOver.classList.remove("hidden"); // show immediately
+    fitCards();
     input.value = "";
     input.disabled = true; // no typing/answering until a new game
     input.blur();
@@ -1034,6 +1062,7 @@
     input.disabled = true;
     overlayOver.classList.add("hidden");
     overlayStart.classList.remove("hidden");
+    fitCards();
   }
 
   // --- input ---
@@ -1195,6 +1224,25 @@
   window.addEventListener("load", placePennant);
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(placePennant);
   if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener("loadingdone", placePennant);
+
+  // The start and game-over cards lie over the map (or, a small map, over
+  // the whole window). Where that's too short for one as it is, it closes up
+  // (snug, styles.css) so it fits whole rather than scrolling. (A card that
+  // hangs down past the map, on a phone, never runs short.) Measured as a
+  // card shows, on a resize and once the lettering has come (a hidden card
+  // has no size to measure).
+  function fitCards() {
+    [overlayStart, overlayOver].forEach(function (o) {
+      o.classList.remove("snug");
+      if (o.classList.contains("hidden")) return;
+      if (o.scrollHeight > o.clientHeight + 1) o.classList.add("snug");
+    });
+  }
+  fitCards();
+  window.addEventListener("resize", fitCards);
+  window.addEventListener("load", fitCards);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitCards);
+  if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener("loadingdone", fitCards);
 
   try { best = parseInt(localStorage.getItem(BEST_KEY) || "0", 10) || 0; } catch (e) {}
   loadConfig();
