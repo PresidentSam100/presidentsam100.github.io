@@ -22,6 +22,32 @@ body {
   -webkit-tap-highlight-color: transparent;
 }
 
+body { isolation: isolate; }   /* (so the snow, a layer of its own, lies on the page under the phone) */
+
+/* Pixel snow behind the phone, as on an old phone's wallpaper: three layers
+   (game.js paints their tiles, two screen pixels to a snow pixel), far
+   (fine, dim), middle and near (bigger flakes, brighter). With Visual FX on
+   they fall slowly past the phone, the near ones faster (6, 9 and 14 px a
+   second), each swaying a little from side to side; every layer is one tile
+   taller than the window and a little wider, so the fall and the sway never
+   show an edge. Held while a run is paused; with FX off the snow lies still
+   where it is (as first painted, from the start). */
+#snow { position: fixed; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; }
+#snow i { position: absolute; left: -16px; right: -16px; bottom: 0; background-repeat: repeat; image-rendering: pixelated; }
+/* (!important, and more particular than motion-toggle.js's FX-off rule, which
+   would end the fall at once and snap the snow back: here FX off pauses it
+   instead, where it is) */
+#snow i:nth-child(1) { top: -260px; background-size: 300px 260px; animation: snow-fall-far 43.3s linear infinite paused, snow-sway-far 13s ease-in-out infinite alternate paused !important; }
+#snow i:nth-child(2) { top: -340px; background-size: 380px 340px; animation: snow-fall-mid 37.8s linear infinite paused, snow-sway-mid 10s ease-in-out infinite alternate paused !important; }
+#snow i:nth-child(3) { top: -440px; background-size: 500px 440px; animation: snow-fall-near 31.4s linear infinite paused, snow-sway-near 7.5s ease-in-out infinite alternate paused !important; }
+@keyframes snow-fall-far { to { transform: translateY(260px); } }
+@keyframes snow-fall-mid { to { transform: translateY(340px); } }
+@keyframes snow-fall-near { to { transform: translateY(440px); } }
+@keyframes snow-sway-far { from { translate: -4px 0; } to { translate: 4px 0; } }
+@keyframes snow-sway-mid { from { translate: -7px 0; } to { translate: 7px 0; } }
+@keyframes snow-sway-near { from { translate: -11px 0; } to { translate: 11px 0; } }
+html.fx-on body:not(.snow-held) #snow i:nth-child(n) { animation-play-state: running !important; }
+
 .nav-back-games {
   position: fixed; top: 12px; left: 12px; z-index: 99999;
   text-decoration: none; font: 700 15px/1 "Archivo", system-ui, -apple-system, "Segoe UI", sans-serif; letter-spacing: 0.3px;

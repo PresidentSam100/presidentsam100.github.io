@@ -31,6 +31,46 @@
   function fx() { return !(window.RM_ON && window.RM_ON()); }
   function now() { return performance.now(); }
 
+  // The room behind the phone has pixel snow, as an old phone's wallpaper
+  // did: three layers, far (single pixels and small squares, dim), middle
+  // (squares and stars) and near (the six-armed flakes, brightest), each a
+  // tile repeated over the page (#snow, styles.css; no plus or times shapes,
+  // which would read as the game's signs). Painted once from
+  // a fixed seed, so the snow is the same on every visit; each tile is drawn
+  // at one snow pixel per canvas pixel and shown two screen pixels to one,
+  // square. With Visual FX on it falls past the phone (styles.css).
+  (function paintSnow() {
+    var snow = document.getElementById("snow");
+    if (!snow) return;
+    var seed = 0x2400c0;
+    function rnd() { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; }
+    var FLAKES = {
+      dot: ["x"],
+      block: ["xx", "xx"],
+      star: ["x.x.x", ".xxx.", "xx.xx", ".xxx.", "x.x.x"],
+      flake: ["...x...", ".x.x.x.", "..xxx..", "xxx.xxx", "..xxx..", ".x.x.x.", "...x..."]
+    };
+    var COLORS = ["#eef3ff", "#dde8f7", "#e3f3e8"];
+    // [tile width and height in snow pixels (each layer's own, so the repeats
+    // don't line up), flakes per tile, the shapes, alpha low, alpha high]
+    var LAYERS = [[150, 130, 18, ["dot", "dot", "block"], 0.16, 0.28], [190, 170, 7, ["block", "block", "star"], 0.24, 0.36], [250, 220, 4, ["flake", "flake", "flake", "star"], 0.32, 0.44]];
+    Array.prototype.forEach.call(snow.children, function (el, k) {
+      var L = LAYERS[k];
+      if (!L) return;
+      var c = document.createElement("canvas");
+      c.width = L[0]; c.height = L[1];
+      var g = c.getContext("2d");
+      for (var i = 0; i < L[2]; i++) {
+        var rows = FLAKES[L[3][(rnd() * L[3].length) | 0]], n = rows.length;
+        var x0 = Math.floor(rnd() * (L[0] - n)), y0 = Math.floor(rnd() * (L[1] - n));
+        g.globalAlpha = L[4] + rnd() * (L[5] - L[4]);
+        g.fillStyle = COLORS[(rnd() * COLORS.length) | 0];
+        for (var y = 0; y < n; y++) for (var x = 0; x < n; x++) if (rows[y][x] === "x") g.fillRect(x0 + x, y0 + y, 1, 1);
+      }
+      el.style.backgroundImage = "url(" + c.toDataURL() + ")";
+    });
+  })();
+
   // ---- sound: one-voice square-wave beeps -------------------------------------
   var actx = null;
   function audio() {
@@ -179,7 +219,8 @@
   var G = null;               // the game in progress
   var clockLast = 0;
 
-  function go(s) { screen = s; if (s.enter) s.enter(); announce(); }
+  // (a paused run holds the snow behind the phone where it is, styles.css)
+  function go(s) { screen = s; document.body.classList.toggle("snow-held", s === Paused); if (s.enter) s.enter(); announce(); }
   function announce() {
     if (!live) return;
     var t = screen && screen.speak ? screen.speak() : "";
