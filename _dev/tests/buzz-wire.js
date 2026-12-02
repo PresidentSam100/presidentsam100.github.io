@@ -9,6 +9,8 @@
 // holds the beat, the clock and the ring, and a mouse must pick the ring up
 // again after it. Every level passes _dev/tools/buzz-wire-check.js; here the
 // level data is checked against what it proves (thirty levels, six stages).
+// Far off in the dark hall behind the machine, other machines' lamps glow
+// and fade (Visual FX on), held while paused, still with FX off.
 const path = require("path");
 
 module.exports = async ({ browser, base, check, lib }) => {
@@ -344,6 +346,97 @@ module.exports = async ({ browser, base, check, lib }) => {
     }
     check("buzz-wire: the maker's enamel plate, SAM LU AMUSEMENT CO., is on the frame's bottom rail (cobalt, white lettering 9 px or more), never on the board, clear of the terminals, the level's plate, the meters and the corner buttons, with nothing to scroll, at laptop, phone and sideways sizes",
       bad.length === 0, bad);
+  }
+
+  // ---- the hall behind the machine: other machines far off in the dark,
+  // only their coloured lamps showing. A layer of its own under everything,
+  // taking no clicks, the lamps showing round the board wherever the hall
+  // does. With Visual FX on they glow and fade, on the menu and in play,
+  // held while paused and glowing again on resume; turned off on the way
+  // each lamp stops where it is (its own clock kept, never sent to the end
+  // of its glow); with FX off from the start they hang still, some bright,
+  // some low.
+  {
+    const { devices } = require("@playwright/test");
+    const touch = (w, h) => ({ viewport: { width: w, height: h }, isMobile: true, hasTouch: true });
+    const sizes = [["1280x900", { viewport: { width: 1280, height: 900 } }], ["1366x657", { viewport: { width: 1366, height: 657 } }],
+      ["1280x600", { viewport: { width: 1280, height: 600 } }], ["1707x890", { viewport: { width: 1707, height: 890 } }], ["Pixel 7", devices["Pixel 7"]],
+      ["390x844", touch(390, 844)], ["320x568", touch(320, 568)], ["sideways 844x390", touch(844, 390)]];
+    const bad = [];
+    for (const [name, opt] of sizes) {
+      const c = await lib.newContext(browser, opt);
+      const q = await lib.open(c, base, "games/buzz-wire/");
+      await q.evaluate(() => BuzzWire.start(0)); await q.waitForTimeout(200);
+      const m = await q.evaluate(() => {
+        const s = document.querySelector(".lamps"); if (!s) return null;
+        const cs = getComputedStyle(s), lamps = [...s.querySelectorAll("i")];
+        const covers = ["#cabinet", "#log", "#helm", ".nav-back-games", ".gs-corner", ".mute-toggle", ".rm-toggle", ".gs-pause-btn"].flatMap((k) => [...document.querySelectorAll(k)])
+          .filter((e) => !e.hidden && e.offsetWidth).map((e) => e.getBoundingClientRect());
+        const shown = lamps.map((i) => { const b = i.getBoundingClientRect(); return [b.left + b.width / 2, b.top + b.height / 2]; })
+          .filter(([x, y]) => x > 0 && x < innerWidth && y > 0 && y < innerHeight && !covers.some((o) => x >= o.left && x <= o.right && y >= o.top && y <= o.bottom));
+        // (a press on a lamp lands on the hall, not the lamp)
+        const through = shown.every(([x, y]) => !s.contains(document.elementFromPoint(x, y)));
+        return { fixed: cs.position, z: cs.zIndex, events: cs.pointerEvents, hidden: s.getAttribute("aria-hidden"), iso: getComputedStyle(document.body).isolation,
+          machines: s.children.length, lamps: lamps.length, colours: new Set([...s.children].map((b) => getComputedStyle(b).getPropertyValue("--c").trim())).size,
+          shown: shown.length, through, scroll: [document.documentElement.scrollWidth - innerWidth, document.documentElement.scrollHeight - innerHeight] };
+      });
+      // (a small phone upright has the board nearly edge to edge: no hall to show there, nothing asked of it)
+      const ok = !!m && m.fixed === "fixed" && m.z === "-1" && m.events === "none" && m.hidden === "true" && m.iso === "isolate" &&
+        m.machines >= 8 && m.lamps > m.machines && m.colours >= 5 && (name === "320x568" || m.shown >= 4) && m.through && m.scroll[0] <= 0 && m.scroll[1] <= 0;
+      if (!ok) bad.push({ name, m });
+      if (q.errs.length) bad.push({ name, errs: q.errs });
+      await c.close();
+    }
+    check("buzz-wire: far off in the dark hall, other machines' lamps (rows of one to three, five colours or more) lie behind everything, taking no clicks, showing round the board at laptop, phone and sideways sizes with nothing to scroll",
+      bad.length === 0, bad);
+
+    const sc = await lib.newContext(browser);
+    const look = (q) => q.evaluate(() => [...document.querySelectorAll(".lamps i")].map((i) => { const a = i.getAnimations()[0]; return { o: +(+getComputedStyle(i).opacity).toFixed(3), t: a ? a.currentTime : null }; }));
+    // (glowing is waited for, up to a few seconds: a busy machine can give a page few frames)
+    const glows = async (q) => {
+      const a = await look(q);
+      await q.waitForFunction((a) => { const l = [...document.querySelectorAll(".lamps i")]; return l.length > 0 && l.every((i, k) => { const x = i.getAnimations()[0]; return x && x.currentTime > a[k].t + 300; }); }, a, { timeout: 6000, polling: 100 }).catch(() => {});
+      const b = await look(q);
+      return { glowing: a.length > 0 && b.every((x, k) => x.t > a[k].t + 300) && b.filter((x, k) => Math.abs(x.o - a[k].o) > 0.01).length >= a.length / 2, a: a.map((x) => x.o), b: b.map((x) => x.o) };
+    };
+    const still = async (q) => {
+      await q.waitForFunction(() => [...document.querySelectorAll(".lamps i")].every((i) => i.getAnimations().every((x) => x.playState !== "running" && !x.pending)), null, { timeout: 5000 }).catch(() => {});
+      const a = await look(q); await q.waitForTimeout(700); const b = await look(q);
+      return { still: a.length > 0 && a.every((x, k) => x.o === b[k].o && x.t === b[k].t), o: b.map((x) => x.o) };
+    };
+    const fxAt = (off) => ({ before: (pg) => pg.addInitScript((off) => { try { localStorage.setItem("reduceMotion:buzz-wire", off ? "1" : "0"); } catch (e) {} }, off) });
+    let q = await lib.open(sc, base, "games/buzz-wire/", fxAt(false));
+    const onMenu = await glows(q);
+    await q.evaluate(() => BuzzWire.start(0)); await q.waitForTimeout(150);
+    const inPlay = await glows(q);
+    await q.keyboard.press("p");
+    await q.waitForFunction(() => document.body.classList.contains("bw-held"), null, { timeout: 5000 }).catch(() => {});
+    const held = await still(q);
+    await q.keyboard.press("p");
+    await q.waitForFunction(() => !document.body.classList.contains("bw-held"), null, { timeout: 5000 }).catch(() => {});
+    const again = await glows(q);
+    check("buzz-wire, Visual FX on: the far lamps glow and fade, on the menu and in play; held while paused, glowing again on resume",
+      onMenu.glowing && inPlay.glowing && held.still && again.glowing, { onMenu, inPlay, held, again });
+    // FX turned off on the way: judged by each lamp's own clock and glow, read
+    // in the same moment the switch is pressed (a busy machine may let a lamp
+    // glow on a little before the pause lands, but never jump)
+    const before = await q.evaluate(() => { const l = [...document.querySelectorAll(".lamps i")].map((i) => ({ o: +getComputedStyle(i).opacity, t: (i.getAnimations()[0] || {}).currentTime })); document.querySelector(".rm-toggle").click(); return l; });
+    const stopped = await still(q);
+    const t1 = await look(q);
+    await q.evaluate(() => document.querySelector(".rm-toggle").click());
+    const on = await glows(q);
+    check("buzz-wire, Visual FX turned off on the way: each lamp stops where it is, no jump; on again they glow on",
+      before.length > 0 && before.every((x, k) => x.t > 300 && t1[k].t >= x.t && t1[k].t < x.t + 3000 && Math.abs(t1[k].o - x.o) < 0.15) && stopped.still && on.glowing,
+      { before: before.map((x) => +x.o.toFixed(3)), after: t1.map((x) => x.o), stopped, on });
+    await q.close();
+    q = await lib.open(sc, base, "games/buzz-wire/", fxAt(true));
+    await q.evaluate(() => BuzzWire.start(0));
+    const off = await still(q);
+    check("buzz-wire, Visual FX off: the far lamps are there and hang still, some bright, some low",
+      off.still && off.o.length > 0 && Math.max(...off.o) >= 0.7 && Math.min(...off.o) <= 0.4, off);
+    check("buzz-wire (far lamps): no page errors", q.errs.length === 0, q.errs);
+    await q.close();
+    await sc.close();
   }
   await ctx.close();
 };

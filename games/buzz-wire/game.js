@@ -559,6 +559,8 @@
     menu: toMenu,
     // (paused, the ring stays where it is: a mouse has to pick it up again)
     onChange: function (on) {
+      // (the far lamps in the hall hold too)
+      document.body.classList.toggle("bw-held", on);
       if (on && run && run.held) { run.held = false; if (run.started && run.via === "mouse") run.dropped = true; }
       if (!on) sayWaiting();
     }

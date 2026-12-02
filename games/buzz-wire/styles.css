@@ -35,7 +35,32 @@ body {
     radial-gradient(circle at 50% 50%, var(--hall-hi), var(--hall) 72%);
   background-color: var(--hall);
   overflow: hidden;
+  isolation: isolate;   /* (so the far lamps, a layer of their own, lie on the hall under everything) */
 }
+
+/* The hall behind the machine: other machines far off in the dark, only
+   their coloured lamps showing, small and soft, a row of two or three to a
+   machine or one alone. With Visual FX on they glow and fade, each machine
+   at its own pace and its row in turn, held while paused; with FX off they
+   hang as they are, some bright, some low. Behind the board, the plates and
+   the cards, and none of them takes a click. */
+.lamps { position: fixed; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; }
+.lamps b { position: absolute; left: var(--x); top: var(--y); display: flex; transform: translate(-50%, -50%); }
+.lamps i {
+  display: block; width: calc(56px * var(--k)); height: calc(56px * var(--k)); margin: 0 calc(-18px * var(--k));
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(var(--c), 0.95) 0 6%, rgba(var(--c), 0.42) 12%, rgba(var(--c), 0.13) 36%, rgba(var(--c), 0) 100%);
+  /* a machine's row lights in turn, a third of its round apart */
+  --d: var(--o);
+  /* (!important, and more particular than motion-toggle.js's FX-off rule,
+     which would end the glow at once and set every lamp alike: here FX off
+     holds each lamp where it is) */
+  animation: bw-lamp var(--t) ease-in-out var(--d) infinite paused !important;
+}
+.lamps i:nth-child(2) { --d: calc(var(--o) - var(--t) / 3); }
+.lamps i:nth-child(3) { --d: calc(var(--o) - var(--t) * 2 / 3); }
+@keyframes bw-lamp { 0%, 100% { opacity: 0.2; } 50% { opacity: 1; } }
+html.fx-on body:not(.bw-held) .lamps i { animation-play-state: running !important; }
 .nav-back-games {
   position: fixed; top: 14px; left: 16px; z-index: 50;
   font-family: "Old Standard TT", Georgia, serif; font-size: 14px; font-weight: 700; letter-spacing: 0.03em;
