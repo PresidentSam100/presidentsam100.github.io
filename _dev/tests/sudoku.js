@@ -426,4 +426,82 @@ module.exports = async ({ browser, base, check, lib }) => {
     check("sudoku: \"Puzzle by Sam Lu\" is printed just under the grid, flush with its right edge, in the window (nothing to scroll on a laptop) on laptops and phones; no \"made by\" line",
       Object.keys(seen).every(okAt), seen);
   }
+  // ---- the afternoon light through a window's blinds: a band of the slats'
+  // soft shadows over the page, some of it on the sheet from the first
+  // moment, only darkening (multiply), taking no clicks, adding no scroll,
+  // under the corner buttons, the pause card and every box, with Visual FX
+  // on and off. With FX on it creeps across; a pause holds it where it is,
+  // and it creeps on after; turned off on the way it stops where it is (its
+  // own clock kept, never sent back); with FX off from the start it lies
+  // still where it starts.
+  {
+    const { devices } = require("@playwright/test");
+    const fxAt = (off) => ({ before: (pg) => pg.addInitScript((off) => { try { localStorage.setItem("reduceMotion:sudoku", off ? "1" : "0"); } catch (e) {} }, off) });
+    const look = (q) => q.evaluate(() => {
+      const s = document.querySelector(".blinds"), i = s && s.querySelector("i");
+      if (!i) return { missing: true };
+      const cs = getComputedStyle(s), a = i.getAnimations()[0], sheet = document.querySelector(".sheet").getBoundingClientRect(), b = i.getBoundingClientRect();
+      const over = Math.max(0, Math.min(b.right, sheet.right, innerWidth) - Math.max(b.left, sheet.left, 0)) / Math.min(sheet.width, innerWidth);
+      const board = document.getElementById("board").getBoundingClientRect(), hit = document.elementFromPoint(board.left + board.width / 2, board.top + board.height / 2);
+      return { fixed: cs.position, z: +cs.zIndex, events: cs.pointerEvents, blend: cs.mixBlendMode, t: a ? a.currentTime : null, x: +new DOMMatrix(getComputedStyle(i).transform).m41.toFixed(2),
+        over: +over.toFixed(2), cellHit: !!(hit && hit.closest && hit.closest("#board")) };
+    });
+    const moves = async (q) => {
+      const a = await look(q);
+      await q.waitForFunction((t) => { const i = document.querySelector(".blinds i"), x = i && i.getAnimations()[0]; return !!x && x.currentTime > t + 400; }, a.t || 0, { timeout: 6000, polling: 100 }).catch(() => {});
+      const b = await look(q);
+      return { a: { t: a.t, x: a.x }, b: { t: b.t, x: b.x }, moved: !a.missing && b.t > a.t + 400 && b.x > a.x };
+    };
+    const still = async (q) => {
+      await q.waitForFunction(() => { const i = document.querySelector(".blinds i"); return !!i && i.getAnimations().every((x) => x.playState !== "running" && !x.pending); }, null, { timeout: 5000 }).catch(() => {});
+      const a = await look(q); await q.waitForTimeout(700); const b = await look(q);
+      return { a: { t: a.t, x: a.x }, b: { t: b.t, x: b.x }, still: !a.missing && a.t === b.t && a.x === b.x };
+    };
+    for (const [label, opts] of [["1280x900", {}], ["1366x657", { viewport: { width: 1366, height: 657 } }], ["1280x600", { viewport: { width: 1280, height: 600 } }],
+      ["Pixel 7", devices["Pixel 7"]], ["phone 320x568", { viewport: { width: 320, height: 568 }, isMobile: true, hasTouch: true }], ["sideways 844x390", { viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true }]]) {
+      const c = await lib.newContext(browser, opts);
+      const seen = {};
+      for (const off of [false, true]) {
+        const q = await lib.open(c, base, "games/sudoku/", fxAt(off));
+        await q.waitForTimeout(300);
+        const r = await look(q);
+        const sh = await q.evaluate(() => { const s = document.querySelector(".blinds"); if (!s) return null; const a = document.documentElement.scrollHeight, w = document.documentElement.scrollWidth; s.style.display = "none"; const b = document.documentElement.scrollHeight, v = document.documentElement.scrollWidth; s.style.display = ""; return a === b && w === v; });
+        seen[off ? "off" : "on"] = Object.assign(r, { noScroll: sh, errs: q.errs.length });
+        await q.close();
+      }
+      const ok = (r) => !r.missing && r.fixed === "fixed" && r.z > 0 && r.z < 9998 && r.events === "none" && r.blend === "multiply" && r.over >= 0.3 && r.cellHit && r.noScroll === true && r.errs === 0;
+      check("sudoku, " + label + ": the shadows of a window's blinds lie across the sheet from the first moment, only darkening, taking no clicks, adding no scroll, under the corner buttons and the pause card, with Visual FX on and off",
+        ok(seen.on) && ok(seen.off), seen);
+      await c.close();
+    }
+    const sc = await lib.newContext(browser);
+    let q = await lib.open(sc, base, "games/sudoku/", fxAt(false));
+    await q.waitForTimeout(300);
+    const inPlay = await moves(q);
+    await q.waitForFunction(() => document.getElementById("loading").hidden, null, { timeout: 8000 }).catch(() => {});   // (the puzzle printed: P pauses a puzzle in play)
+    await q.keyboard.press("p");
+    await q.waitForFunction(() => document.body.classList.contains("blinds-held"), null, { timeout: 5000 }).catch(() => {});
+    const held = await still(q);
+    await q.keyboard.press("p");
+    await q.waitForFunction(() => !document.body.classList.contains("blinds-held"), null, { timeout: 5000 }).catch(() => {});
+    const again = await moves(q);
+    check("sudoku, Visual FX on: the blinds' shadows creep across the page; a pause holds them where they are, and they creep on after",
+      inPlay.moved && held.still && again.moved, { inPlay, held, again });
+    // FX turned off on the way: judged by the light's own clock, read in the
+    // same moment the switch is pressed (a busy machine may let it move on a
+    // little before the pause lands, but never back)
+    const before = await q.evaluate(() => { const i = document.querySelector(".blinds i"), a = i && i.getAnimations()[0]; const t = a ? a.currentTime : null; document.querySelector(".rm-toggle").click(); return t; });
+    const stopped = await still(q);
+    await q.evaluate(() => document.querySelector(".rm-toggle").click());
+    const on = await moves(q);
+    check("sudoku, Visual FX turned off on the way: the blinds' shadows stop where they are, no jump; on again they creep on",
+      before > 300 && stopped.b.t >= before && stopped.b.t < before + 3000 && stopped.still && on.moved, { before, stopped, on });
+    check("sudoku (blinds): no page errors", q.errs.length === 0, q.errs);
+    await q.close();
+    q = await lib.open(sc, base, "games/sudoku/", fxAt(true));
+    const off = await still(q);
+    check("sudoku, Visual FX off: the blinds' shadows lie still where they start", off.still && off.b.t === 0, off);
+    await q.close();
+    await sc.close();
+  }
 };

@@ -896,6 +896,7 @@
     },
     onChange: (paused) => {
       fieldEl.classList.toggle("paused", paused);
+      document.body.classList.toggle("blinds-held", paused);   // (the light through the blinds holds too, styles.css)
       if (paused) {
         stopClock();
         save();

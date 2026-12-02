@@ -44,6 +44,34 @@ body {
     radial-gradient(1200px 800px at 50% 0%, #34302a 0%, var(--desk) 70%) fixed;
 }
 
+/* ---- the afternoon light -------------------------------------------------
+   The sun comes in through a window's blinds: a wide band of the slats'
+   soft shadows lies across the page, tilted, and with Visual FX on it creeps
+   across as the afternoon goes (four minutes a crossing, the sun's angle
+   turning a little on the way), held while a puzzle is paused. With FX off
+   it lies still where it starts, over the left of the sheet. It only darkens
+   (multiply), a tenth at most, so the printed grid and your digits read as
+   before; it takes no clicks and lies under the corner buttons, the pause
+   card and every box. */
+.blinds { position: fixed; inset: 0; z-index: 5; pointer-events: none; overflow: hidden; mix-blend-mode: multiply; }
+.blinds i {
+  position: absolute; left: 50%; top: 50%; width: 90vmin; height: 170vmax; margin: -85vmax 0 0 -45vmin;
+  background: repeating-linear-gradient(180deg, rgba(70, 48, 22, 0.11) 0 18px, rgba(70, 48, 22, 0) 28px 54px, rgba(70, 48, 22, 0.11) 64px);
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 16%, #000 84%, transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 16%, #000 84%, transparent);
+  /* (!important, and more particular than motion-toggle.js's FX-off rule,
+     which would end the crossing at once and send the shadows off the page:
+     here FX off holds them where they are) */
+  animation: sudoku-blinds 240s linear -108s infinite paused !important;
+}
+html.fx-on body:not(.blinds-held) .blinds i { animation-play-state: running !important; }
+/* (from wholly off the page on the left to wholly off it on the right, so
+   the next afternoon starts unseen) */
+@keyframes sudoku-blinds {
+  from { transform: translateX(calc(-50vw - 50vmin - 20vh)) rotate(-14deg); }
+  to { transform: translateX(calc(50vw + 50vmin + 20vh)) rotate(-8deg); }
+}
+
 .wrap {
   min-height: 100vh;
   display: flex;
