@@ -485,7 +485,7 @@
   const P = window.GameShell && GameShell.pausable ? GameShell.pausable({
     canPause:()=> !!G && !G.over && !$("menu").classList.contains("show") && !$("overOverlay").classList.contains("show"),
     auto:false, hold:true,
-    onChange:(on)=>{ paused=on; render(); },
+    onChange:(on)=>{ paused=on; document.documentElement.classList.toggle("cafe-held", on); render(); },   // (the steam off the cups holds too, cafe.css)
     restart:()=> start(G.ending),
     menu:()=> $("menu").classList.add("show")
   }) : null;

@@ -859,6 +859,56 @@ module.exports = async ({ browser, base, check, lib }) => {
     check("chess (cups): no page errors", rows.every(([, g]) => g.errs.length === 0), Object.fromEntries(rows.map(([k, g]) => [k, g.errs])));
   }
 
+  // ---- the steam: three wisps curling up off every cup, which with Visual FX
+  // on stay inside the cup's own square all the way through their curl, and
+  // hold where they are while a game is paused (on both pages), curling on
+  // after
+  {
+    const fxOn = { before: (pg) => pg.addInitScript(() => { try { localStorage.setItem("reduceMotion:chess", "0"); } catch (e) {} }) };
+    const wisps = (q) => q.evaluate(() => [...document.querySelectorAll(".cupslot")].map((slot) => {
+      const r = slot.getBoundingClientRect(), w = [...slot.querySelectorAll(".cup i")];
+      return { n: w.length, out: w.filter((i) => { const b = i.getBoundingClientRect(); return b.left < r.left - 0.5 || b.top < r.top - 0.5 || b.right > r.right + 0.5 || b.bottom > r.bottom + 0.5; }).length,
+        painted: w.filter((i) => getComputedStyle(i).backgroundImage.startsWith('url("data:image/svg')).length,
+        t: w.map((i) => { const a = i.getAnimations()[0]; return a ? Math.round(a.currentTime) : null; }), running: w.filter((i) => i.getAnimations().some((a) => a.playState === "running")).length };
+    }));
+    const c = await lib.newContext(browser, { viewport: { width: 1280, height: 900 } });
+    const q = await lib.open(c, base, "games/chess/", fxOn);
+    await q.evaluate(() => { document.querySelector('#menu [data-mode="2"]').click(); document.getElementById("setup2Start").click(); });
+    await q.waitForTimeout(300);
+    let n = 0, out = 0, painted = 0;
+    for (let k = 0; k < 28; k++) { const w = await wisps(q); for (const x of w) { n = Math.max(n, x.n); out += x.out; painted = Math.max(painted, x.painted); } await q.waitForTimeout(110); }
+    check("chess: three wisps of steam curl up off each cup, staying inside the cup's own square all through their curl",
+      n === 3 && painted === 3 && out === 0, { n, painted, out });
+    const run1 = await wisps(q);
+    await q.keyboard.press("p");
+    await q.waitForFunction(() => document.documentElement.classList.contains("cafe-held"), null, { timeout: 4000 }).catch(() => {});
+    await q.waitForFunction(() => [...document.querySelectorAll(".cup i")].every((i) => i.getAnimations().every((a) => a.playState !== "running" && !a.pending)), null, { timeout: 4000 }).catch(() => {});
+    const held1 = await wisps(q); await q.waitForTimeout(700); const held2 = await wisps(q);
+    await q.keyboard.press("p");
+    await q.waitForTimeout(600);
+    const run2 = await wisps(q);
+    const same = JSON.stringify(held1.map((x) => x.t)) === JSON.stringify(held2.map((x) => x.t));
+    check("chess: while a game is paused the steam holds where it is, and curls on after",
+      run1.every((x) => x.running === 3) && held2.every((x) => x.running === 0) && same && run2.every((x) => x.running === 3 && x.t.every((t, i) => t > held2[0].t[i] || t > 0)),
+      { run1, held1, held2, run2 });
+    check("chess (steam): no page errors", q.errs.length === 0, q.errs);
+    await q.close();
+    const t = await lib.open(c, base, "games/chess/three.html", fxOn);
+    await t.evaluate(() => document.querySelector("#menu .modebtn").click());
+    await t.waitForTimeout(300);
+    await t.keyboard.press("p");
+    await t.waitForFunction(() => document.documentElement.classList.contains("cafe-held"), null, { timeout: 4000 }).catch(() => {});
+    await t.waitForFunction(() => [...document.querySelectorAll(".cup i")].every((i) => i.getAnimations().every((a) => a.playState !== "running" && !a.pending)), null, { timeout: 4000 }).catch(() => {});
+    const th = await wisps(t);
+    await t.keyboard.press("p");
+    await t.waitForTimeout(400);
+    const tr = await wisps(t);
+    check("chess, 3 players: the steam holds while the game is paused too, and curls on after",
+      th.length === 3 && th.every((x) => x.n === 3 && x.running === 0) && tr.every((x) => x.running === 3) && t.errs.length === 0, { th, tr, errs: t.errs });
+    await t.close();
+    await c.close();
+  }
+
   // ---- the players' strips. On a phone, 2 players: each player's clock and
   // the pieces they've taken in a slim strip at their own edge of the board,
   // Black's above and White's below (flipped, or the CPU playing White, the

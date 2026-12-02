@@ -1110,6 +1110,7 @@
     hold:true,
     onChange:(on)=>{
       paused=on;
+      document.documentElement.classList.toggle("cafe-held", on);   // (the steam off the cups holds too, cafe.css)
       if(on){
         if(G.clock){ pausedClock=G.clock.running; setClockRunning(null); }
         cancelCpuThink();

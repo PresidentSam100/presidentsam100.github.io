@@ -102,7 +102,7 @@
     while (set.children.length > cups.length) set.lastChild.remove();
     cups.forEach((c, i) => {
       let slot = set.children[i];
-      if (!slot) { slot = document.createElement("div"); slot.className = "cupslot"; slot.innerHTML = '<div class="cup"><i></i><i></i></div>'; set.appendChild(slot); }
+      if (!slot) { slot = document.createElement("div"); slot.className = "cupslot"; slot.innerHTML = '<div class="cup"><i></i><i></i><i></i></div>'; set.appendChild(slot); }
       const cup = slot.firstChild;
       cup.className = "cup " + c.brew;
       cup.style.setProperty("--band", c.color);

@@ -16,9 +16,9 @@
    out; and, for both boards alike, where the move log and the side column
    sit, and the log itself. The boards and their pieces are as they were.
 
-   Visual FX on (html.fx-on): steam drifts up off the cups. Off: the cups
-   and their steam are there, still (turned off on the way, the steam stops
-   where it is).
+   Visual FX on (html.fx-on): wisps of steam curl up off the cups, held
+   while a game is paused. Off: the cups and their steam are there, still
+   (turned off on the way, the steam stops where it is).
    ===================================================================== */
 :root {
   --bg: #eceae6; --panel: #fcfbf9; --line: #d2c6a4; --text: #27221c; --muted: #6c655b; --accent: #b8963f;
@@ -239,23 +239,33 @@ button.btn:focus-visible, a.btn:focus-visible, .modebtn:focus-visible, .chip:foc
   content: ""; position: absolute; right: 14px; top: 50%; width: 34px; height: 22px; margin-top: -11px; border-radius: 0 12px 12px 0;
   border: 6px solid var(--handle); border-left: 0; box-shadow: 2px 3px 4px rgba(70, 58, 30, 0.22);
 }
-/* steam: two wisps (drifting with Visual FX on), kept inside the cup's own
-   square, so it never drifts over anything either */
-.cup i { position: absolute; left: 44%; top: 30%; width: 16px; height: 46px; border-radius: 50%; opacity: 0.5;
-  background: radial-gradient(closest-side, rgba(255, 255, 255, 0.95), rgba(255, 255, 255, 0)); filter: blur(3px); transform: translate(-50%, -60%); }
-.cup i + i { left: 52%; top: 26%; height: 38px; opacity: 0.38; }
-html.fx-on .cup i { animation: cafe-steam 4.6s ease-in-out infinite; }
-html.fx-on .cup i + i { animation-duration: 5.8s; animation-delay: -2s; }
+/* steam: three wisps, thin S-curls of white rising off the drink (each with
+   a faint shadow, so it shows on the white china and the marble too). With
+   Visual FX on each one curls up, sways and thins away, and the next takes
+   its place; held while a game is paused (html.cafe-held, the pause). Kept
+   inside the cup's own square, so it never drifts over anything either. */
+.cup { --wisp: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='64' viewBox='0 0 40 64'%3E%3Cdefs%3E%3ClinearGradient id='g' gradientUnits='userSpaceOnUse' x1='0' y1='64' x2='0' y2='0'%3E%3Cstop offset='0' stop-color='white' stop-opacity='0'/%3E%3Cstop offset='.28' stop-color='white' stop-opacity='.95'/%3E%3Cstop offset='.7' stop-color='white' stop-opacity='.6'/%3E%3Cstop offset='1' stop-color='white' stop-opacity='0'/%3E%3C/linearGradient%3E%3ClinearGradient id='s' gradientUnits='userSpaceOnUse' x1='0' y1='64' x2='0' y2='0'%3E%3Cstop offset='0' stop-color='%23503f2b' stop-opacity='0'/%3E%3Cstop offset='.28' stop-color='%23503f2b' stop-opacity='.3'/%3E%3Cstop offset='.7' stop-color='%23503f2b' stop-opacity='.16'/%3E%3Cstop offset='1' stop-color='%23503f2b' stop-opacity='0'/%3E%3C/linearGradient%3E%3Cfilter id='b' x='-60%' y='-20%' width='220%' height='140%'%3E%3CfeGaussianBlur stdDeviation='1.3'/%3E%3C/filter%3E%3Cfilter id='c' x='-60%' y='-20%' width='220%' height='140%'%3E%3CfeGaussianBlur stdDeviation='2.2'/%3E%3C/filter%3E%3C/defs%3E%3Cpath d='M20 62 C6 50 32 40 20 28 S8 8 22 2' fill='none' stroke='url(%23s)' stroke-width='5' stroke-linecap='round' filter='url(%23c)' transform='translate(1.5 2.5)'/%3E%3Cpath d='M20 62 C6 50 32 40 20 28 S8 8 22 2' fill='none' stroke='url(%23g)' stroke-width='4' stroke-linecap='round' filter='url(%23b)'/%3E%3C/svg%3E"); }
+.cup i { position: absolute; left: 40px; top: 26px; width: 40px; height: 64px; background: var(--wisp) center / 100% 100% no-repeat;
+  transform-origin: 50% 100%; --flip: 1; --peak: 0.85;
+  opacity: calc(var(--peak) * 0.85); transform: scale(calc(var(--flip) * 0.95), 0.95) skewX(-4deg); }
+.cup i:nth-child(2) { left: 61px; top: 22px; --peak: 0.7; }
+.cup i:nth-child(3) { left: 52px; top: 32px; width: 34px; height: 54px; --flip: -1; --peak: 0.55; }
+html.fx-on .cup i { animation: cafe-steam 5.4s ease-in-out -1.2s infinite; }
+html.fx-on .cup i:nth-child(2) { animation-duration: 6.6s; animation-delay: -4s; }
+html.fx-on .cup i:nth-child(3) { animation-duration: 4.8s; animation-delay: -2.6s; }
 /* (Visual FX turned off after the steam has drifted (html.cafe-moved,
    cups.js): it stops where it is, the same drift held, not cut back to the
    still wisps; on again it drifts on from there. !important and more
    particular than motion-toggle.js's FX-off rule, which would end it) */
-html.fx-off.cafe-moved .cup i { animation: cafe-steam 4.6s ease-in-out infinite paused !important; }
-html.fx-off.cafe-moved .cup i + i { animation: cafe-steam 5.8s ease-in-out -2s infinite paused !important; }
+html.fx-off.cafe-moved .cup i { animation: cafe-steam 5.4s ease-in-out -1.2s infinite paused !important; }
+html.fx-off.cafe-moved .cup i:nth-child(2) { animation: cafe-steam 6.6s ease-in-out -4s infinite paused !important; }
+html.fx-off.cafe-moved .cup i:nth-child(3) { animation: cafe-steam 4.8s ease-in-out -2.6s infinite paused !important; }
+html.cafe-held .cup i:nth-child(n) { animation-play-state: paused !important; }
 @keyframes cafe-steam {
-  0% { opacity: 0; transform: translate(-50%, -30%) scale(0.8); }
-  35% { opacity: 0.55; }
-  100% { opacity: 0; transform: translate(-30%, -82%) scale(1.25); }
+  0% { opacity: 0; transform: translate(0, 12px) scale(calc(var(--flip) * 0.8), 0.7) skewX(0deg); }
+  30% { opacity: var(--peak); transform: translate(1px, 3px) scale(calc(var(--flip) * 0.95), 0.92) skewX(7deg); }
+  65% { opacity: calc(var(--peak) * 0.75); transform: translate(-2px, -6px) scale(calc(var(--flip) * 1.05), 1.04) skewX(-8deg); }
+  100% { opacity: 0; transform: translate(4px, -14px) scale(calc(var(--flip) * 1.15), 1.12) skewX(3deg); }
 }
 
 /* phones: both boards start below the fixed Games / sound / FX buttons */
