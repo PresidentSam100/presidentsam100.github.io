@@ -106,6 +106,7 @@
   });
 
   let last = performance.now();
+  let planeHeld = false;   // (the paper plane over the desk holds while a climb is paused, styles.css)
   function frame(now) {
     let dt = (now - last) / 1000;
     last = now;
@@ -114,6 +115,7 @@
 
     game.update(dt);
     game.render();
+    if (game.paused !== planeHeld) { planeHeld = game.paused; document.body.classList.toggle("plane-held", planeHeld); }
 
     requestAnimationFrame(frame);
   }

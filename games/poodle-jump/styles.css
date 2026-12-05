@@ -24,6 +24,56 @@ html, body {
   -webkit-user-select: none;
 }
 
+/* ---- a paper plane ----------------------------------------------------------
+   Now and then a paper plane, folded from a page of graph paper, glides
+   across the desk from left to right, dipping and lifting a little as it
+   goes, its soft shadow on the wood under it: a crossing of about nine
+   seconds every 28 s, under the notebook (it never passes over the page,
+   the hint or a button). On a phone held upright, where the notebook fills
+   the width, it glides along the strip of desk under the notebook instead.
+   With Visual FX on it flies; held while a climb is paused; with FX off it
+   hangs where it is (from the start, on the desk at the notebook's left). */
+body { isolation: isolate; }   /* (so the plane, a layer of its own, flies over the desk and under everything on it) */
+.plane {
+  position: fixed; left: 0; top: 34%; z-index: -1; pointer-events: none;
+  --w: clamp(44px, 5vmax, 70px); --fall: 7vh; --dip: 2.5vh; --sh: 0.9;
+  width: var(--w); height: calc(var(--w) / 2);
+  /* (!important, and more particular than motion-toggle.js's FX-off rule,
+     which would end the flight at once and send the plane off the desk:
+     here FX off holds it where it is) */
+  animation: pj-fly 28s linear -2.7s infinite paused !important;
+}
+.plane i {
+  position: absolute; inset: 0;
+  animation: pj-glide 28s ease-in-out -2.7s infinite paused !important;
+}
+html.fx-on body:not(.plane-held) .plane, html.fx-on body:not(.plane-held) .plane i { animation-play-state: running !important; }
+/* the plane: its near wing, the far wing under it, the fold down its middle and
+   the graph paper's lines; its shadow on the desk below */
+.plane i::before, .plane i::after { content: ""; position: absolute; inset: 0; background: center / 100% 100% no-repeat; }
+.plane i::before {
+  transform: translateY(calc(var(--w) * var(--sh))); filter: blur(2px); opacity: 0.3;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 30'%3E%3Cpath d='M1 4 L59 15 L9 27 L21 18 Z' fill='%23281405'/%3E%3C/svg%3E");
+}
+.plane i::after {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 30'%3E%3Cpath d='M21 18 L59 15 L9 27 Z' fill='%23d9d3c0'/%3E%3Cpath d='M1 4 L59 15 L21 18 Z' fill='%23fbf8ee'/%3E%3Cpath d='M14 7.4 L22 17 M28 10 L31 17 M42 12.6 L43.5 16.2' stroke='%2390b4d8' stroke-width='0.7' fill='none'/%3E%3Cpath d='M1 4 L59 15 L9 27 L21 18 Z M21 18 L59 15' fill='none' stroke='%238c8470' stroke-width='0.9' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+/* across the window, from just off its left edge to just off its right,
+   then out of sight until the next crossing */
+@keyframes pj-fly {
+  0% { transform: translateX(calc(-1 * var(--w) - 30px)); }
+  32%, 100% { transform: translateX(calc(100vw + 30px)); }
+}
+@keyframes pj-glide {
+  0% { transform: translateY(0) rotate(4deg); }
+  9% { transform: translateY(var(--dip)) rotate(-2deg); }
+  19% { transform: translateY(calc(var(--dip) * 0.4)) rotate(5deg); }
+  32%, 100% { transform: translateY(var(--fall)) rotate(9deg); }
+}
+@media (max-aspect-ratio: 3/4) and (pointer: coarse) {
+  .plane { top: auto; bottom: 34px; --fall: 4px; --dip: 6px; --sh: 0.45; }
+}
+
 #game-container {
   position: relative;
   /* the page's edge and the desk shadow under the notebook */

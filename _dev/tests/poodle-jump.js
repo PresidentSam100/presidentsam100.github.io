@@ -340,5 +340,99 @@ module.exports = async ({ browser, base, check, lib }) => {
     !!(scroll.at0 && scroll.still && scroll.down) && scroll.still.y === scroll.at0.y && Math.abs(scroll.down.y - scroll.at0.y - 150 * scroll.at0.scale) < 1 && scroll.gone === null, scroll);
   await done(p, "name scroll");
 
+
+  // ---- now and then a paper plane glides across the desk: drawn (the plane
+  // and its shadow), under the notebook and everything on the desk, taking
+  // no clicks, adding no scroll, with Visual FX on and off; with FX off it
+  // hangs from the start on the desk, in the window and clear of the
+  // notebook. With FX on it flies (judged by its own clock: between flights
+  // it waits out of sight); a paused climb holds it, and it flies on after;
+  // turned off on the way it stops where it is (its clock kept, never sent
+  // back).
+  {
+    const { devices } = require("@playwright/test");
+    const fxAt = (off) => ({ before: (pg) => pg.addInitScript((off) => { try { localStorage.setItem("reduceMotion:poodle-jump", off ? "1" : "0"); } catch (e) {} }, off) });
+    const look = (q) => q.evaluate(() => {
+      const s = document.querySelector(".plane"), i = s && s.querySelector("i");
+      if (!i) return { missing: true };
+      const cs = getComputedStyle(s), fly = s.getAnimations().find((x) => /fly/.test(x.animationName));
+      const anims = s.getAnimations().concat(i.getAnimations());
+      const r = s.getBoundingClientRect(), book = document.getElementById("game-container").getBoundingClientRect();
+      const meet = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+      return {
+        plane: getComputedStyle(i, "::after").backgroundImage.startsWith('url("data:image/svg'), shadow: getComputedStyle(i, "::before").backgroundImage.startsWith('url("data:image/svg'),
+        fixed: cs.position, z: cs.zIndex, events: cs.pointerEvents, iso: getComputedStyle(document.body).isolation,
+        inWindow: r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight, onBook: meet(r, { left: book.left - 20, right: book.right + 6, top: book.top - 6, bottom: book.bottom + 6 }),
+        t: fly ? fly.currentTime : null, x: +new DOMMatrix(getComputedStyle(s).transform).m41.toFixed(2), parked: r.left >= innerWidth,
+        playing: anims.filter((x) => x.playState === "running").length, anims: anims.length
+      };
+    });
+    const moves = async (q) => {
+      const a = await look(q);
+      await q.waitForFunction((t) => { const s = document.querySelector(".plane"), x = s && s.getAnimations().find((y) => /fly/.test(y.animationName)); return !!x && x.currentTime > t + 400; }, a.t || 0, { timeout: 6000, polling: 100 }).catch(() => {});
+      const b = await look(q);
+      return { a: { t: a.t, x: a.x }, b: { t: b.t, x: b.x }, playing: b.playing, moved: !a.missing && b.t > a.t + 400 && (b.x !== a.x || a.parked) && b.playing === 2 };
+    };
+    const still = async (q) => {
+      await q.waitForFunction(() => { const s = document.querySelector(".plane"); return !!s && s.getAnimations().concat(s.querySelector("i").getAnimations()).every((x) => x.playState !== "running" && !x.pending); }, null, { timeout: 5000 }).catch(() => {});
+      const a = await look(q); await q.waitForTimeout(700); const b = await look(q);
+      return { a: { t: a.t, x: a.x }, b: { t: b.t, x: b.x }, still: !a.missing && a.t === b.t && a.x === b.x && b.playing === 0 && b.anims === 2 };
+    };
+    for (const [label, opts] of [["1280x900", {}], ["1366x657", { viewport: { width: 1366, height: 657 } }], ["1280x600", { viewport: { width: 1280, height: 600 } }],
+      ["1707x890 at 1.5", { viewport: { width: 1707, height: 890 }, deviceScaleFactor: 1.5 }],
+      ["Pixel 7", devices["Pixel 7"]], ["phone 320x568", { viewport: { width: 320, height: 568 }, isMobile: true, hasTouch: true }], ["sideways 844x390", { viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true }]]) {
+      const c = await lib.newContext(browser, opts);
+      const seen = {};
+      for (const off of [false, true]) {
+        const q = await lib.open(c, base, "games/poodle-jump/", fxAt(off));
+        const r = await look(q);
+        const sh = await q.evaluate(() => { const s = document.querySelector(".plane"); if (!s) return null; const a = document.documentElement.scrollHeight, w = document.documentElement.scrollWidth; s.style.display = "none"; const b = document.documentElement.scrollHeight, v = document.documentElement.scrollWidth; s.style.display = ""; return a === b && w === v; });
+        seen[off ? "off" : "on"] = Object.assign(r, { noScroll: sh, errs: q.errs.length });
+        await q.close();
+      }
+      const ok = (r) => !r.missing && r.plane && r.shadow && r.fixed === "fixed" && r.z === "-1" && r.iso === "isolate" && r.events === "none" && r.noScroll === true && r.errs === 0;
+      check("poodle-jump, " + label + ": a paper plane (and its shadow) flies over the desk under the notebook, taking no clicks, adding no scroll, with Visual FX on and off; with FX off it hangs in the window, on the desk clear of the notebook",
+        ok(seen.on) && ok(seen.off) && seen.off.inWindow && !seen.off.onBook, seen);
+      await c.close();
+    }
+    const sc = await lib.newContext(browser);
+    let q = await lib.open(sc, base, "games/poodle-jump/", fxAt(false));
+    const onStart = await moves(q);
+    await q.evaluate(() => __game.start());
+    const inClimb = await moves(q);
+    await q.click(".gs-pause-btn");
+    await q.waitForFunction(() => document.body.classList.contains("plane-held"), null, { timeout: 5000 }).catch(() => {});
+    const pausedNow = await q.evaluate(() => __game.paused);
+    const held = await still(q);
+    await q.click(".gs-pause-btn");
+    await q.waitForFunction(() => !document.body.classList.contains("plane-held"), null, { timeout: 5000 }).catch(() => {});
+    const again = await moves(q);
+    check("poodle-jump, Visual FX on: the paper plane flies on the start card and in a climb; a pause holds it where it is, and it flies on after",
+      onStart.moved && inClimb.moved && pausedNow && held.still && again.moved, { onStart, inClimb, pausedNow, held, again });
+    // FX turned off on the way: judged by the plane's own clock, read in the
+    // same moment the switch is pressed (a busy machine may let it fly on a
+    // little before the pause lands, but never back)
+    const before = await q.evaluate(() => { const s = document.querySelector(".plane"), a = s && s.getAnimations().find((x) => /fly/.test(x.animationName)); const t = a ? a.currentTime : null; document.querySelector(".rm-toggle").click(); return t; });
+    const stopped = await still(q);
+    await q.evaluate(() => document.querySelector(".rm-toggle").click());
+    const on = await moves(q);
+    check("poodle-jump, Visual FX turned off on the way: the paper plane stops where it is, no jump; on again it flies on",
+      before > 300 && stopped.b.t >= before && stopped.b.t < before + 3000 && stopped.still && on.moved, { before, stopped, on });
+    check("poodle-jump (plane): no page errors", q.errs.length === 0, q.errs);
+    await q.close();
+    q = await lib.open(sc, base, "games/poodle-jump/", fxAt(true));
+    const off = await still(q);
+    check("poodle-jump, Visual FX off: the paper plane hangs still where it starts", off.still && off.b.t === 0, off);
+    // and it is drawn on the desk: the middle of the plane changes with it hidden
+    const mid = await q.evaluate(() => { const s = document.querySelector(".plane i"); if (!s) return null; const b = s.getBoundingClientRect(); return [Math.round(b.left + b.width * 0.55), Math.round(b.top + b.height * 0.42)]; });
+    const clip = mid && { x: mid[0] - 4, y: mid[1] - 3, width: 8, height: 6 };
+    const lit = clip && (await q.screenshot({ clip })).toString("base64");
+    await q.evaluate(() => { const s = document.querySelector(".plane"); if (s) s.style.display = "none"; });
+    const bare = clip && (await q.screenshot({ clip })).toString("base64");
+    check("poodle-jump, 1280x900: the paper plane is drawn on the desk", !!clip && lit !== bare, { mid });
+    await q.close();
+    await sc.close();
+  }
+
   await ctx.close();
 };
