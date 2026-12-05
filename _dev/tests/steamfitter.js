@@ -377,4 +377,97 @@ module.exports = async ({ browser, base, check, lib }) => {
     check("steamfitter (maker's plate), " + label + ": no page errors", q.errs.length === 0, q.errs);
     await c.close();
   }
+
+  // ---- the boiler room's wall: two old pipes up it, their joints leaking
+  // steam, and a pressure gauge whose needle trembles; a layer of its own
+  // under everything, taking no clicks, adding no scroll, there with Visual
+  // FX on and off. With FX on the joints puff and the needle trembles, on the
+  // level list, in play and on the end card; a pause holds them where they
+  // are and they move again after; turned off on the way they stop where
+  // they are (each one's own clock kept, never sent back); with FX off from
+  // the start they hold still, some puffs full, some faint.
+  {
+    const { devices } = require("@playwright/test");
+    const fxAt = (off) => ({ before: (pg) => pg.addInitScript((off) => { try { localStorage.setItem("reduceMotion:steamfitter", off ? "1" : "0"); } catch (e) {} }, off) });
+    const parts = () => [document.querySelector(".wallgauge i"), ...document.querySelectorAll(".wallpipe .puff")].filter(Boolean);
+    const look = (q) => q.evaluate((parts) => {
+      const all = new Function("return " + parts)()(), s = document.querySelector(".boilerroom");
+      if (!s) return { missing: true, all: [] };
+      const cs = getComputedStyle(s);
+      const through = [[4, innerHeight - 4], [innerWidth / 2, innerHeight / 2], [innerWidth - 4, innerHeight / 3]].every(([x, y]) => { const e = document.elementFromPoint(x, y); return !e || !s.contains(e); });
+      const g = document.querySelector(".wallgauge").getBoundingClientRect();
+      return { fixed: cs.position, z: cs.zIndex, events: cs.pointerEvents, hidden: s.getAttribute("aria-hidden"), iso: getComputedStyle(document.body).isolation, through,
+        pipes: document.querySelectorAll(".wallpipe").length, joints: document.querySelectorAll(".wallpipe b").length, puffs: document.querySelectorAll(".wallpipe .puff").length,
+        gauge: g.width > 20 && g.right > 0 && g.left < innerWidth,
+        all: all.map((e) => { const a = e.getAnimations()[0]; return { t: a ? a.currentTime : null, run: !!a && a.playState === "running", tr: getComputedStyle(e).transform, o: +(+getComputedStyle(e).opacity).toFixed(3) }; }) };
+    }, parts.toString());
+    const moves = async (q) => {
+      const a = await look(q);
+      await q.waitForFunction(({ parts, t }) => { const all = new Function("return " + parts)()(); return all.length === t.length && all.every((e, k) => { const x = e.getAnimations()[0]; return !!x && x.currentTime > t[k] + 600; }); }, { parts: parts.toString(), t: a.all.map((x) => x.t || 0) }, { timeout: 8000, polling: 100 }).catch(() => {});
+      const b = await look(q);
+      return { a: a.all.map((x) => Math.round(x.t)), b: b.all.map((x) => Math.round(x.t)),
+        moved: a.all.length === 5 && b.all.length === 5 && b.all.every((x, k) => x.t > a.all[k].t + 600 && x.tr !== a.all[k].tr && x.run) };
+    };
+    const still = async (q) => {
+      await q.waitForFunction((parts) => new Function("return " + parts)()().every((e) => e.getAnimations().every((x) => x.playState !== "running" && !x.pending)), parts.toString(), { timeout: 5000 }).catch(() => {});
+      const a = await look(q); await q.waitForTimeout(700); const b = await look(q);
+      return { t: b.all.map((x) => x.t), o: b.all.slice(1).map((x) => x.o), still: b.all.length === 5 && JSON.stringify(a.all) === JSON.stringify(b.all) && b.all.every((x) => !x.run) };
+    };
+    const touch = (w, h) => ({ viewport: { width: w, height: h }, isMobile: true, hasTouch: true });
+    for (const [label, opts] of [["1280x900", {}], ["1366x657", { viewport: { width: 1366, height: 657 } }], ["1280x600", { viewport: { width: 1280, height: 600 } }],
+      ["1707x890 at 1.5", { viewport: { width: 1707, height: 890 }, deviceScaleFactor: 1.5 }], ["Pixel 7", devices["Pixel 7"]], ["320x568", touch(320, 568)], ["sideways 844x390", touch(844, 390)]]) {
+      const c = await lib.newContext(browser, opts);
+      const seen = {};
+      for (const off of [false, true]) {
+        const q = await lib.open(c, base, "games/steamfitter/", fxAt(off));
+        const sh = () => q.evaluate(() => { const s = document.querySelector(".boilerroom"); if (!s) return null; const sz = () => [document.documentElement.scrollWidth, document.documentElement.scrollHeight].join(); const a = sz(); s.style.display = "none"; const b = sz(); s.style.display = ""; return a === b; });
+        const list = Object.assign(await look(q), { noScroll: await sh() });
+        await q.evaluate(() => document.querySelector('#modeBar .mbtn[data-mode="panic"]').click()); await q.waitForTimeout(250);
+        const play = Object.assign(await look(q), { noScroll: await sh() });
+        delete list.all; delete play.all;
+        seen[off ? "off" : "on"] = { list, play, errs: q.errs.length };
+        await q.close();
+      }
+      const ok = (r) => !r.missing && r.fixed === "fixed" && r.z === "-1" && r.events === "none" && r.hidden === "true" && r.iso === "isolate" && r.through && r.pipes === 2 && r.joints === 6 && r.puffs === 4 && r.gauge && r.noScroll === true;
+      check("steamfitter, " + label + ": the boiler room's wall (two pipes, six joints, four of them leaking, a gauge) lies under everything, taking no clicks, adding no scroll, on the level list and in play, with Visual FX on and off",
+        ["on", "off"].every((k) => ok(seen[k].list) && ok(seen[k].play) && seen[k].errs === 0), seen);
+      await c.close();
+    }
+    const sc = await lib.newContext(browser);
+    let q = await lib.open(sc, base, "games/steamfitter/", fxAt(false));
+    const onList = await moves(q);
+    await q.evaluate(() => document.querySelector('#modeBar .mbtn[data-mode="panic"]').click()); await q.waitForTimeout(250);
+    const inPlay = await moves(q);
+    await q.keyboard.press("p");
+    await q.waitForFunction(() => document.body.classList.contains("boiler-held"), null, { timeout: 5000 }).catch(() => {});
+    const held = await still(q);
+    await q.keyboard.press("p");
+    await q.waitForFunction(() => !document.body.classList.contains("boiler-held"), null, { timeout: 5000 }).catch(() => {});
+    const again = await moves(q);
+    check("steamfitter, Visual FX on: the wall's joints puff steam and the gauge's needle trembles, on the level list and in play; a pause holds them where they are, and they move again after",
+      onList.moved && inPlay.moved && held.still && again.moved, { onList, inPlay, held, again });
+    // FX turned off on the way: judged by each one's own clock, read in the
+    // same moment the switch is pressed (a busy machine may let it move on a
+    // little before the pause lands, but never back)
+    const before = await q.evaluate((parts) => { const t = new Function("return " + parts)()().map((e) => e.getAnimations()[0].currentTime); document.querySelector(".rm-toggle").click(); return t; }, parts.toString());
+    const stopped = await still(q);
+    await q.evaluate(() => document.querySelector(".rm-toggle").click());
+    const on = await moves(q);
+    check("steamfitter, Visual FX turned off on the way: the steam and the needle stop where they are, no jump; on again they move on",
+      before.length === 5 && before.every((t, k) => t > 300 && stopped.t[k] >= t && stopped.t[k] < t + 3000) && stopped.still && on.moved, { before, stopped, on });
+    // (an empty boiler, the water let in: it floods at the first joint)
+    await q.evaluate(() => PipeMania.flood());
+    await q.waitForFunction(() => !document.getElementById("overScreen").classList.contains("hidden"), null, { timeout: 30000 }).catch(() => {});
+    const over = await q.evaluate(() => !document.getElementById("overScreen").classList.contains("hidden"));
+    const atEnd = await moves(q);
+    check("steamfitter, Visual FX on: on the end card the steam and the needle move on", over && atEnd.moved, { over, atEnd });
+    check("steamfitter (boiler room): no page errors", q.errs.length === 0, q.errs);
+    await q.close();
+    q = await lib.open(sc, base, "games/steamfitter/", fxAt(true));
+    const off = await still(q);
+    check("steamfitter, Visual FX off: the steam and the needle hold still where they start, some puffs full, some faint",
+      off.still && off.t.every((t) => t === 0) && off.o.some((o) => o >= 0.4) && off.o.some((o) => o < 0.4), off);
+    await q.close();
+    await sc.close();
+  }
 };

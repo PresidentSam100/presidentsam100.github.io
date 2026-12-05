@@ -1171,7 +1171,9 @@
         menu: {
           when: function () { return mode === "levels"; },
           go: function () { if (testingEditor) resumeEditor(""); else showSelect(); }
-        }
+        },
+        // (the steam off the wall's pipes and the wall gauge's needle hold too, styles.css)
+        onChange: function (on) { document.body.classList.toggle("boiler-held", on); }
       })
     : { isPaused: function () { return false; } };
 
