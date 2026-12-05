@@ -35,6 +35,30 @@ body {
   z-index: 5; pointer-events: none;
 }
 
+/* The safelight breathes: its glow over the room slowly brightens and dims
+   (4.5 s each way), the lamp's face and halo with it. The glow is a layer of
+   its own on the room, under everything (body isolation), taking no clicks;
+   the lamp's part is its ::after. With Visual FX on it breathes, held while a
+   print is paused (body.dr-held, game.js); with FX off it holds where it is,
+   halfway up (as first painted, from the start). */
+body { isolation: isolate; }
+.room { display: contents; }
+.room-glow {
+  position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background: radial-gradient(ellipse 90% 55% at 50% -10%, rgba(255, 90, 50, 0.2), transparent 60%);
+}
+.safelight::after {
+  content: ""; position: absolute; inset: 0; border-radius: inherit;
+  background: linear-gradient(180deg, rgba(255, 150, 110, 0), rgba(255, 160, 120, 0.4));
+  box-shadow: 0 0 34px 10px rgba(255, 90, 50, 0.3);   /* (no further out than the lamp's own glow) */
+}
+/* (!important, and more particular than motion-toggle.js's FX-off rule,
+   which would end the breath at once and snap the glow to its end: here FX
+   off holds it where it is) */
+.room-glow, .safelight::after { animation: dr-breathe 4.5s ease-in-out -2.25s infinite alternate paused !important; }
+html.fx-on body:not(.dr-held) .room-glow, html.fx-on body:not(.dr-held) .safelight::after { animation-play-state: running !important; }
+@keyframes dr-breathe { from { opacity: 0.1; } to { opacity: 1; } }
+
 /* A box of photo paper on the bench at the front of the room: a black box,
    its lid's printed label the maker's (SAM LU, PHOTO PAPER · GLOSSY), dim
    under the safelight so the sheet on the easel stays the brightest thing
@@ -209,16 +233,31 @@ h1 {
 /* ---- the gallery ------------------------------------------------------------------- */
 #wires { display: flex; flex-wrap: wrap; gap: 22px 18px; justify-content: center; padding: 26px 6px 6px; }
 #gallery-empty { color: var(--dim); }
-.print {
-  margin: 0; position: relative;
+/* Each print (.print) holds its stretch of the wire, level; the sheet itself
+   (.sheet) hangs from it by a clothespin, at its own slight tilt, and with
+   Visual FX on sways a little from the pin as it dries, each print at its own
+   pace (held while a print is paused, as the safelight is; still with FX
+   off). */
+.print { margin: 0; position: relative; }
+.print .sheet {
+  position: relative;
   background: #f4efe4; padding: 7px 7px 4px; border-radius: 2px;
   box-shadow: 0 10px 24px rgba(0, 0, 0, 0.55);
-  transform: rotate(-1.2deg);
+  transform: rotate(-1.2deg); transform-origin: 50% -9px;
 }
-.print:nth-child(2n) { transform: rotate(1.4deg); }
-.print:nth-child(3n) { transform: rotate(-0.5deg); }
-/* The clothespin and the wire above each print. */
-.print::before {
+.print:nth-child(2n) .sheet { transform: rotate(1.4deg); }
+.print:nth-child(3n) .sheet { transform: rotate(-0.5deg); }
+/* (the sway is the rotate property, on top of the tilt; !important and more
+   particular than motion-toggle.js's FX-off rule, so FX off holds it where it
+   is) */
+.print .sheet { animation: dr-sway 6.5s ease-in-out -3.25s infinite alternate paused !important; }
+.print:nth-child(2n) .sheet { animation-duration: 7.7s !important; animation-delay: -1.4s !important; }
+.print:nth-child(3n) .sheet { animation-duration: 5.9s !important; animation-delay: -4.6s !important; }
+.print:nth-child(5n) .sheet { animation-duration: 8.6s !important; animation-delay: -6.1s !important; }
+html.fx-on body:not(.dr-held) .print .sheet { animation-play-state: running !important; }
+@keyframes dr-sway { from { rotate: -0.8deg; } to { rotate: 0.8deg; } }
+/* The clothespin (it turns with the sheet, on the wire) and the wire. */
+.print .sheet::before {
   content: ""; position: absolute; top: -14px; left: 50%; transform: translateX(-50%);
   width: 10px; height: 16px; border-radius: 3px;
   background: linear-gradient(180deg, #8a5a3a, #5c3b26);

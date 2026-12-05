@@ -32,6 +32,10 @@
 <body>
 <a href="../" class="nav-back-games" aria-label="Back to games">&larr; Games</a>
 <div class="safelight" aria-hidden="true"></div>
+<!-- The safelight's glow over the room, slowly brightening and dimming
+     (styles.css). Its box takes no place of its own (display: contents), so
+     placeBox never counts the glow among the things along the top. -->
+<div class="room" aria-hidden="true"><i class="room-glow"></i></div>
 <!-- A box of photo paper on the bench, its lid's label the maker's (placed by game.js placeBox). -->
 <div class="paperbox" id="paperbox" aria-hidden="true" hidden>
   <div class="lid"><div class="lbl"><b>SAM LU</b> <span>PHOTO PAPER &middot; GLOSSY</span></div></div>

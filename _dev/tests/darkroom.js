@@ -201,4 +201,120 @@ module.exports = async ({ browser, base, check, lib }) => {
       await c.close();
     }
   }
+
+  // ---- the safelight breathes: its glow over the room, a layer of its own
+  // under everything (taking no clicks, adding no scroll, never counted among
+  // the corner buttons, so the paper box keeps its place), slowly brightens
+  // and dims, the lamp's face and halo with it; and the prints in the gallery
+  // sway a little on their wire, which stays level. With Visual FX on it
+  // breathes, on the menu and on a print; a paused print holds it where it
+  // is, and it breathes again on resume (and after the pause card's Menu);
+  // turned off on the way it stops where it is (its own clock kept, never
+  // sent back); with FX off from the start it holds still, halfway up.
+  {
+    const touch = (w, h) => ({ viewport: { width: w, height: h }, isMobile: true, hasTouch: true });
+    const fxAt = (off) => ({ before: (pg) => pg.addInitScript((off) => { try { localStorage.setItem("reduceMotion:darkroom", off ? "1" : "0"); } catch (e) {} }, off) });
+    // the glow's look, and its breath by its own clock (and the lamp's, which keeps step)
+    const look = (q) => q.evaluate(() => {
+      const g = document.querySelector(".room-glow");
+      if (!g) return { missing: true };
+      const cs = getComputedStyle(g), a = g.getAnimations().find((x) => x.animationName === "dr-breathe");
+      const lamp = document.getAnimations().find((x) => x.animationName === "dr-breathe" && x.effect && x.effect.pseudoElement === "::after" && x.effect.target === document.querySelector(".safelight"));
+      return { fixed: cs.position, z: cs.zIndex, events: cs.pointerEvents, painted: cs.backgroundImage.startsWith("radial-gradient"), iso: getComputedStyle(document.body).isolation,
+        t: a ? a.currentTime : null, o: +(+cs.opacity).toFixed(4), lampT: lamp ? lamp.currentTime : null, lampOn: !!lamp,
+        playing: document.getAnimations().filter((x) => x.animationName === "dr-breathe" && x.playState === "running").length };
+    });
+    const after = (q, t) => q.waitForFunction((t) => { const g = document.querySelector(".room-glow"), x = g && g.getAnimations()[0]; return !!x && x.currentTime > t + 600; }, t || 0, { timeout: 6000, polling: 100 }).catch(() => {});
+    // (three looks apart, so a turn at the top or the bottom of a breath can't hide it)
+    const moves = async (q) => {
+      const a = await look(q); await after(q, a.t);
+      const b = await look(q); await after(q, b.t);
+      const c = await look(q);
+      return { a: { t: a.t, o: a.o }, b: { t: b.t, o: b.o }, c: { t: c.t, o: c.o, lampT: c.lampT }, playing: c.playing,
+        moved: !a.missing && c.t > b.t + 600 && b.t > a.t + 600 && new Set([a.o, b.o, c.o]).size > 1 && c.playing === 2 && Math.abs(c.lampT - c.t) < 300 };
+    };
+    const still = async (q) => {
+      await q.waitForFunction(() => document.getAnimations().filter((x) => x.animationName === "dr-breathe").every((x) => x.playState !== "running" && !x.pending), null, { timeout: 5000 }).catch(() => {});
+      const a = await look(q); await q.waitForTimeout(700); const b = await look(q);
+      return { a: { t: a.t, o: a.o }, b: { t: b.t, o: b.o }, still: !a.missing && a.t === b.t && a.o === b.o && b.playing === 0 && b.lampOn };
+    };
+    for (const [label, opts] of [["1280x900", {}], ["1366x657", { viewport: { width: 1366, height: 657 } }], ["1280x600", { viewport: { width: 1280, height: 600 } }],
+      ["1707x890", { viewport: { width: 1707, height: 890 }, deviceScaleFactor: 1.5 }], ["Pixel 7", devices["Pixel 7"]], ["phone 320x568", touch(320, 568)], ["sideways 844x390", touch(844, 390)]]) {
+      const c = await lib.newContext(browser, opts);
+      const seen = {};
+      for (const off of [false, true]) {
+        const q = await lib.open(c, base, "games/darkroom/", fxAt(off));
+        const r = await look(q);
+        // (nothing to scroll that wasn't there without it; a press lands on the page, never the glow)
+        const sh = await q.evaluate(() => { const g = document.querySelector(".room-glow"); if (!g) return null; const a = document.documentElement.scrollHeight, w = document.documentElement.scrollWidth; g.style.display = "none"; const b = document.documentElement.scrollHeight, v = document.documentElement.scrollWidth; g.style.display = ""; return a === b && w === v; });
+        const hit = await q.evaluate(() => { const g = document.querySelector(".room-glow"); return [[0.5, 0.5], [0.05, 0.6], [0.95, 0.3]].every(([x, y]) => { const e = document.elementFromPoint(innerWidth * x, innerHeight * y); return !!e && !(g && g.contains(e)); }); });
+        await q.evaluate(() => Darkroom.openDaily()); await q.waitForTimeout(200);
+        const box = await q.evaluate(() => { const b = document.getElementById("paperbox"); return !b.hidden && b.offsetWidth > 0; });
+        seen[off ? "off" : "on"] = Object.assign(r, { noScroll: sh, through: hit, box, errs: q.errs.length });
+        await q.close();
+      }
+      const ok = (r) => !r.missing && r.fixed === "fixed" && r.z === "-1" && r.events === "none" && r.painted && r.iso === "isolate" && r.lampOn && r.noScroll === true && r.through && r.errs === 0;
+      // (on a laptop the paper box is set down beside a print; a phone's room is its own check above)
+      const boxOk = /^1\d{3}x/.test(label) ? seen.on.box && seen.off.box : true;
+      check("darkroom, " + label + ": the safelight's glow lies over the room under everything, taking no clicks, adding no scroll, the paper box still set down on the bench, with Visual FX on and off",
+        ok(seen.on) && ok(seen.off) && boxOk, seen);
+      await c.close();
+    }
+    const sc = await lib.newContext(browser);
+    let q = await lib.open(sc, base, "games/darkroom/", fxAt(false));
+    const onMenu = await moves(q);
+    await q.evaluate(() => Darkroom.open("plus")); await q.waitForTimeout(150);
+    const onPrint = await moves(q);
+    await q.keyboard.press("p");
+    await q.waitForFunction(() => document.body.classList.contains("dr-held"), null, { timeout: 5000 }).catch(() => {});
+    const held = await still(q);
+    const pausedNow = await q.evaluate(() => Darkroom.state().paused);
+    await q.keyboard.press("p");
+    await q.waitForFunction(() => !document.body.classList.contains("dr-held"), null, { timeout: 5000 }).catch(() => {});
+    const again = await moves(q);
+    // (and leaving a paused print by the card's Menu lets it breathe on the menu)
+    await q.keyboard.press("p");
+    await q.waitForFunction(() => Darkroom.state().paused, null, { timeout: 5000 }).catch(() => {});
+    await q.evaluate(() => { const b = [...document.querySelectorAll(".gs-pause button")].find((x) => /menu/i.test(x.textContent)); if (b) b.click(); });
+    await q.waitForFunction(() => Darkroom.state().screen === "menu", null, { timeout: 5000 }).catch(() => {});
+    const menuAfter = await moves(q);
+    check("darkroom, Visual FX on: the safelight's glow brightens and dims, the lamp with it, on the menu and on a print; a paused print holds it where it is, and it breathes again on resume and after the pause card's Menu",
+      onMenu.moved && onPrint.moved && pausedNow && held.still && again.moved && menuAfter.moved, { onMenu, onPrint, pausedNow, held, again, menuAfter });
+    // FX turned off on the way: judged by the glow's own clock, read in the
+    // same moment the switch is pressed (a busy machine may let it breathe on
+    // a little before the pause lands, but never back)
+    const before = await q.evaluate(() => { const a = document.querySelector(".room-glow").getAnimations()[0]; const t = a ? a.currentTime : null; document.querySelector(".rm-toggle").click(); return t; });
+    const stopped = await still(q);
+    await q.evaluate(() => document.querySelector(".rm-toggle").click());
+    const on = await moves(q);
+    check("darkroom, Visual FX turned off on the way: the safelight's glow stops where it is, no jump; on again it breathes on",
+      before > 300 && stopped.b.t >= before && stopped.b.t < before + 3000 && stopped.still && on.moved, { before, stopped, on });
+    check("darkroom (safelight): no page errors", q.errs.length === 0, q.errs);
+    await q.close();
+    q = await lib.open(sc, base, "games/darkroom/", fxAt(true));
+    const off = await still(q);
+    check("darkroom, Visual FX off: the safelight's glow holds still, halfway up", off.still && off.b.t === 0 && off.b.o > 0.4 && off.b.o < 0.7, off);
+    await q.close();
+
+    // the gallery's prints sway from a level wire (FX on), and hang still (FX off)
+    const gallery = async (off) => {
+      const g = await lib.open(sc, base, "games/darkroom/", fxAt(off));
+      await g.evaluate(() => { window.DarkroomPuzzles[0].puzzles.slice(0, 4).forEach((p) => { Darkroom.open(p.id); Darkroom.solveNow(); }); Darkroom.toGallery(); });
+      const tilt = () => g.evaluate(() => [...document.querySelectorAll("#wires .print")].map((p) => {
+        const s = p.querySelector(".sheet"), a = s && s.getAnimations().find((x) => x.animationName === "dr-sway");
+        return { rot: s ? getComputedStyle(s).rotate : null, t: a ? a.currentTime : null, wire: getComputedStyle(p).transform, img: !!(s && s.querySelector("canvas") && s.querySelector("figcaption")) };
+      }));
+      await g.waitForTimeout(200);
+      const a = await tilt(); await g.waitForTimeout(900); const b = await tilt();
+      const errs = g.errs.length;
+      await g.close();
+      return { a, b, errs };
+    };
+    const gOn = await gallery(false), gOff = await gallery(true);
+    const level = (r) => r.a.length >= 4 && r.a.every((x) => x.wire === "none" && x.img) && r.errs === 0;
+    check("darkroom, the gallery: each print hangs from a level wire and, with Visual FX on, sways a little on its pin; with FX off it hangs still",
+      level(gOn) && level(gOff) && gOn.b.every((x, i) => x.t > gOn.a[i].t + 400 && x.rot !== gOn.a[i].rot) && gOff.b.every((x, i) => x.t === gOff.a[i].t && x.rot === gOff.a[i].rot),
+      { on: gOn, off: gOff });
+    await sc.close();
+  }
 };

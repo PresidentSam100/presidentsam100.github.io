@@ -307,7 +307,11 @@
         renderPrint(cv, p.rows, Math.max(4, Math.floor(110 / p.rows.length)), true);
         var cap = document.createElement("figcaption");
         cap.innerHTML = "<b>" + p.name + "</b>" + mmss(a.ms) + (a.fog ? " · fog " + a.fog : " · flawless");
-        fig.appendChild(cv); fig.appendChild(cap);
+        // (the sheet hangs from the print's stretch of wire, and sways: styles.css)
+        var sheet = document.createElement("div");
+        sheet.className = "sheet";
+        sheet.appendChild(cv); sheet.appendChild(cap);
+        fig.appendChild(sheet);
         ui.wires.appendChild(fig);
       });
     });
@@ -727,7 +731,9 @@
       // on the card: this print again from blank (asking when there is work on
       // it, as R does), or back to the darkroom (the print is saved as it is)
       restart: { ask: hasWork, text: "Your fills, marks and time on this print will be lost.", go: restartPuzzle },
-      menu: { ask: false, go: toMenu }
+      menu: { ask: false, go: toMenu },
+      // (the safelight's breath and the prints' sway hold too, styles.css)
+      onChange: function (on) { document.body.classList.toggle("dr-held", on); }
     })
     : { isPaused: function () { return false; } };
   // Leaving never asks: an unfinished print is saved (on every stroke, and
