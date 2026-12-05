@@ -422,6 +422,7 @@
     onChange: function (paused) {
       var a = $("answer");
       a.disabled = paused;
+      document.body.classList.toggle("dp-held", paused);   // (the plane in the window holds too, styles.css)
       if (!paused) a.focus();
     },
     // on the card: this board again with a full clock, or back to the modes

@@ -27,7 +27,45 @@ body {
     radial-gradient(ellipse at 50% -10%, rgba(255, 201, 77, 0.07), transparent 55%),
     linear-gradient(180deg, #181c22, var(--hall) 40%, #0e1013);
   overflow: hidden;
+  isolation: isolate;   /* (so the window, a layer of its own, lies in the hall under everything) */
 }
+
+/* The terminal's tall window behind the board: a band of night glass across
+   the hall, fading into it at the top and the foot (no hard edge), faint
+   mullions, and far off low in it a row of taxiway lights. Now and then a plane climbs away across it, right to left, only
+   its navigation lights showing (red, green, the white tail light, and the
+   red beacon on top blinking); it crosses in half a minute, then the window
+   is empty a while. With Visual FX on it flies, on the menu, in a run and on
+   the result card, held while a run is paused (body.dp-held, game.js); with
+   FX off it hangs where it is, just in from the right. Behind the board,
+   the desk and the cards, taking no clicks. */
+.night { position: fixed; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; }
+.night .panes {
+  position: absolute; left: 0; right: 0; top: 2vh; height: 66vh;
+  background:
+    radial-gradient(circle, rgba(120, 170, 255, 0.45) 0 1px, transparent 1.6px) 0 80% / 26px 4px repeat-x,
+    radial-gradient(circle, rgba(255, 190, 90, 0.32) 0 1px, transparent 1.6px) 13px 78.5% / 78px 4px repeat-x,
+    repeating-linear-gradient(90deg, rgba(200, 215, 235, 0.028) 0 2px, transparent 2px 168px),
+    linear-gradient(180deg, rgba(10, 18, 36, 0.32), rgba(10, 16, 28, 0.2));
+  -webkit-mask-image: linear-gradient(180deg, transparent, #000 14%, #000 84%, transparent);
+  mask-image: linear-gradient(180deg, transparent, #000 14%, #000 84%, transparent);
+}
+.night .plane { position: absolute; left: 0; top: 0; width: 0; height: 0; }
+.night .plane i { position: absolute; width: 3px; height: 3px; border-radius: 50%; }
+.night .plane .red { left: -2px; top: 0; background: #ff6a58; box-shadow: 0 0 5px 2px rgba(255, 80, 60, 0.55); }
+.night .plane .green { left: 2px; top: -3px; background: #6dffaa; box-shadow: 0 0 5px 2px rgba(80, 255, 150, 0.45); }
+.night .plane .tail { left: 19px; top: 5px; background: #f4f6ff; box-shadow: 0 0 4px 1px rgba(240, 245, 255, 0.5); }
+.night .plane .beacon { left: 9px; top: -1px; width: 2px; height: 2px; background: #ff4a3a; box-shadow: 0 0 6px 3px rgba(255, 60, 40, 0.6); }
+/* (!important, and more particular than motion-toggle.js's FX-off rule,
+   which would end the flight at once and send the plane off the window:
+   here FX off holds it where it is) */
+.night .plane { animation: dp-climb 46s linear -4.7s infinite paused !important; }
+.night .plane .beacon { animation: dp-beacon 1.6s ease-out -0.2s infinite paused !important; }
+html.fx-on body:not(.dp-held) .night .plane, html.fx-on body:not(.dp-held) .night .plane .beacon { animation-play-state: running !important; }
+/* (in from just past the right edge, out past the left, climbing; then off
+   the window till the next) */
+@keyframes dp-climb { 0% { transform: translate(104vw, 44vh); } 62%, 100% { transform: translate(-6vw, 10vh); } }
+@keyframes dp-beacon { 0%, 100% { opacity: 0.12; } 8% { opacity: 1; } 45% { opacity: 0.15; } }
 
 .nav-back-games {
   position: fixed; top: 14px; left: 16px; z-index: 50;
