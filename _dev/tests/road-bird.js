@@ -648,4 +648,37 @@ module.exports = async ({ browser, base, check, lib }) => {
     await q.close();
     await sctx.close();
   }
+  // ---- the traffic's few finishing touches are Visual FX: with it on, every
+  // car has the door pillar between its windows and the doors' seam, every
+  // lorry its cab door's outline, and the company's own a thin red line over
+  // its name; with it off they are the plain blocks (the same shapes,
+  // colours and hit boxes)
+  {
+    const traffic = async (off) => {
+      const c = await lib.newContext(browser);
+      const q = await lib.open(c, base, "games/road-bird/", { before: async (pg) => {
+        await pg.addInitScript((off) => { try { localStorage.setItem("reduceMotion:road-bird", off ? "1" : "0"); } catch (e) {} }, off);
+        // (the company's lorries made common, as for the livery above)
+        await lib.injectScript(pg, "games/road-bird/game.js", [HOOK, ["const FLEET_CHANCE = 0.18,", "const FLEET_CHANCE = 0.5,"]]);
+      } });
+      await q.keyboard.press("2"); await q.waitForTimeout(80);
+      await q.keyboard.press("Enter");
+      await q.waitForFunction(() => { __game.render(); return (__game.cars || []).length > 0 && (__game.trucks || []).some((t) => !t.fleet) && (__game.liveries || []).length > 0; }, null, { timeout: 20000, polling: 200 }).catch(() => {});
+      const r = await q.evaluate(() => {
+        __game.render();
+        const cars = __game.cars || [], trucks = __game.trucks || [], liv = __game.liveries || [];
+        return { cars: cars.length, carsFine: cars.filter((x) => x.fine).length, trucks: trucks.length, trucksFine: trucks.filter((x) => x.fine).length,
+          liveries: liv.length, stripes: liv.filter((x) => x.pinstripe).length };
+      });
+      r.errs = q.errs.slice();
+      await c.close();
+      return r;
+    };
+    const on = await traffic(false), off = await traffic(true);
+    check("road-bird, Visual FX on: every car has its door pillar and seam, every lorry its cab door, and each company lorry a thin red line over its name",
+      on.cars > 0 && on.carsFine === on.cars && on.trucks > 0 && on.trucksFine === on.trucks && on.liveries > 0 && on.stripes === on.liveries, on);
+    check("road-bird, Visual FX off: the cars and lorries are the plain blocks, with none of those touches (the company's name band still there)",
+      off.cars > 0 && off.carsFine === 0 && off.trucks > 0 && off.trucksFine === 0 && off.liveries > 0 && off.stripes === 0, off);
+    check("road-bird (traffic touches): no page errors", on.errs.length === 0 && off.errs.length === 0, [on.errs, off.errs]);
+  }
 };

@@ -1614,11 +1614,16 @@ function drawTree(x, y) {
   roundRect(x - 8, y - 24, 12, 4, 2); ctx.fill();
 }
 
+// With Visual FX on the traffic has a few small finishing touches (fine): on
+// a car, the door pillar splitting its glass and the doors' seam; on a lorry,
+// the cab door's outline; and on the company's own, a thin red line over its
+// name. With FX off they are the plain blocks.
 function drawVehicle(row, it, top) {
   const x = it.x * TILE, w = it.len * TILE; // roads use linear positions
   if (x > W + TILE || x + w < -TILE) return;
   const facingRight = row.dir > 0;
   const y0 = top + TILE * 0.24, d = TILE * 0.5;
+  const fine = !fxOff();
 
   // shadow, and wheels peeking out under the body
   ctx.fillStyle = "rgba(0,0,0,.22)";
@@ -1644,14 +1649,18 @@ function drawVehicle(row, it, top) {
     ctx.fillStyle = "#bfe4ff";
     roundRect(bodyX + 3, y0 + d - 23, bodyW - 6, 8, 2); ctx.fill();   // side window
     roundRect(facingRight ? bodyX + bodyW - 6 : bodyX + 2, y0 - 23, 4, d - 6, 2); ctx.fill(); // windscreen, the roof's front edge
+    if (fine) {   // the cab door's outline, round its window
+      ctx.strokeStyle = "rgba(0,0,0,.2)"; ctx.lineWidth = 1.5;
+      roundRect(bodyX + 2, y0 + d - 24.5, bodyW - 4, 21, 2); ctx.stroke();
+    }
     ctx.fillStyle = "rgba(0,0,0,.28)"; // where the cab meets the box
     ctx.fillRect(facingRight ? cabX : cabX + cabW - 2, y0 + d - 26, 2, 20);
     ctx.fillStyle = "#fff3b0"; // headlight, leading edge
     ctx.fillRect(facingRight ? x + w - 8 : x + 3, y0 + d - 13, 5, 5);
     ctx.fillStyle = "#e04438"; // taillight, trailing edge
     ctx.fillRect(facingRight ? x + 4 : x + w - 9, y0 + d - 15, 5, 6);
-    trucksSeen.push({ fleet: !!it.fleet, color: it.color });
-    if (it.fleet) drawLivery(it, boxX, y0 + d - 30, boxW, 30);   // (the company's own lorries only)
+    trucksSeen.push({ fleet: !!it.fleet, color: it.color, fine: fine });
+    if (it.fleet) drawLivery(it, boxX, y0 + d - 30, boxW, 30, fine);   // (the company's own lorries only)
   } else {
     ctx.fillRect(x + w * 0.14, y0 + d - 4, 11, 7);
     ctx.fillRect(x + w * 0.72, y0 + d - 4, 11, 7);
@@ -1660,6 +1669,13 @@ function drawVehicle(row, it, top) {
     block(cabX, y0 + 2, cabW, d - 4, 25, it.color, 4);    // raised cabin
     ctx.fillStyle = "#bfe4ff";                            // wrap-around glass
     roundRect(cabX + 2, y0 + d - 25, cabW - 4, 9, 3); ctx.fill();
+    if (fine) {   // the door pillar between the windows, and the doors' seam under it
+      ctx.fillStyle = shadeC(it.color, -0.24);
+      ctx.fillRect(cabX + cabW / 2 - 1.5, y0 + d - 25, 3, 9);
+      ctx.strokeStyle = "rgba(0,0,0,.2)"; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(cabX + cabW / 2, y0 + d - 16); ctx.lineTo(cabX + cabW / 2, y0 + d - 4); ctx.stroke();
+    }
+    carsSeen.push({ color: it.color, fine: fine });
     ctx.fillStyle = "#fff3b0";                            // headlights, leading edge
     const hx = facingRight ? x + w - 9 : x + 3;
     ctx.fillRect(hx, y0 + d - 12, 6, 5);
@@ -1679,7 +1695,8 @@ function drawVehicle(row, it, top) {
 const LIVERY = "SAM LU HAULAGE", LIVERY_SHORT = "SAM LU", LIVERY_FONT = "Grandstander, 'Trebuchet MS', sans-serif";
 let liveries = [];   // (each one drawn this frame, for the tests)
 let trucksSeen = []; // (each lorry drawn this frame, the company's or not, for the tests)
-function drawLivery(it, bx, by, bw, bh) {
+let carsSeen = [];   // (each car drawn this frame, for the tests)
+function drawLivery(it, bx, by, bw, bh, fine) {
   const room = bw - 12;
   ctx.font = "bold 10px " + LIVERY_FONT;
   const per = ctx.measureText(LIVERY).width / 10;               // width per unit of font size
@@ -1693,6 +1710,7 @@ function drawLivery(it, bx, by, bw, bh) {
   const band = Math.min(bh - 4, size * 1.3), top = by + (bh - band) / 2;
   ctx.fillStyle = shadeC(it.color, -0.12);
   roundRect(bx + 3, top, bw - 6, band, 3); ctx.fill();
+  if (fine) { ctx.fillStyle = "#d8392b"; ctx.fillRect(bx + 3, top - 3.5, bw - 6, 2); }   // (Visual FX on: a thin red line over the band)
   ctx.fillStyle = "rgba(255,255,255,.28)";
   ctx.fillRect(bx + 3, top + 1, bw - 6, 1.5);
   ctx.font = "bold " + size.toFixed(1) + "px " + LIVERY_FONT;
@@ -1703,7 +1721,7 @@ function drawLivery(it, bx, by, bw, bh) {
   ctx.textBaseline = "alphabetic";
   const m = ctx.getTransform(), tw = ctx.measureText(text).width;
   liveries.push({ text: text, size: size, px: size * onScreen, x: cx - tw / 2, w: tw, y: top, h: band,
-    box: { x: bx, y: by, w: bw, h: bh }, mirrored: m.a < 0 || m.d < 0, len: it.len, fullPx: fullPx, fleet: !!it.fleet });
+    box: { x: bx, y: by, w: bw, h: bh }, mirrored: m.a < 0 || m.d < 0, len: it.len, fullPx: fullPx, fleet: !!it.fleet, pinstripe: !!fine });
 }
 
 // Visual FX off (motion-toggle.js): warning lights burn steadily instead of flashing
@@ -2324,7 +2342,7 @@ function drawPauseOverlay() {
 
 // ---------- render ----------
 function render() {
-  liveries = []; trucksSeen = [];
+  liveries = []; trucksSeen = []; carsSeen = [];
   ctx.clearRect(0, 0, W, H);
   ctx.fillStyle = "#8fce46"; ctx.fillRect(0, 0, W, H);
 
@@ -2523,6 +2541,7 @@ window.__game = {
   spawnFeathers, spawnDust, death, snapToPlatform,
   get liveries() { return liveries.slice(); },
   get trucks() { return trucksSeen.slice(); },
+  get cars() { return carsSeen.slice(); },
   get particles() { return { dust: dusts.length, feathers: feathers.length }; }
 };
 
