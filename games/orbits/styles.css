@@ -50,6 +50,37 @@ kbd {
   color: var(--paper-hi); background: var(--ink); border-radius: 3px; padding: 0 5px 1px; margin: 0 1px;
 }
 
+/* ---- the star wheel behind the plate -------------------------------------- */
+/* The plate's margins carry faint engraved constellations, as the star wheel
+   of a planisphere does: the same Prussian-blue ink as the chart, fine lines
+   from star to star, the stars as dots by their brightness, the brightest
+   with a little engraved cross. They lie on one wheel round the middle of
+   the screen (game.js lays them out, each on its own: b turns about the
+   middle, at its place on the wheel, --a; i sits out on it, --r away), and
+   with Visual FX on the wheel slowly turns, once every seven minutes, held
+   while a chart is paused; with FX off it lies still where it is. The cards
+   and the buttons cover it, and while a chart is on the plate it is cut away
+   under the chart and round the words of the log and the helm (game.js
+   cutWheel, a mask); under everything, taking no clicks. */
+.wheel {
+  position: fixed; inset: 0; z-index: -1; pointer-events: none; overflow: hidden;
+  -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
+}
+.wheel b {
+  position: absolute; left: 50%; top: 50%; width: 0; height: 0; rotate: var(--a, 0deg);
+  /* (!important, and more particular than motion-toggle.js's FX-off rule,
+     which would end the turn at once and send the wheel back: here FX off
+     holds it where it is) */
+  animation: ob-wheel 420s linear infinite paused !important;
+}
+.wheel i { position: absolute; left: var(--r, 0px); top: 0; display: block; translate: -50% -50%; rotate: var(--tilt, 0deg); }
+.wheel svg { display: block; overflow: visible; }
+.wheel .cl { fill: none; stroke: var(--ink); stroke-width: 0.9; stroke-linecap: round; opacity: 0.2; }
+.wheel .st { fill: var(--ink); opacity: 0.34; }
+.wheel .sx { fill: none; stroke: var(--ink); stroke-width: 0.8; opacity: 0.3; }
+@keyframes ob-wheel { to { transform: rotate(360deg); } }
+html.fx-on body:not(.ob-held) .wheel b { animation-play-state: running !important; }
+
 /* ---- the plate: the chart with its log and helm --------------------------- */
 .plate { position: fixed; inset: 0; }
 .chart { position: absolute; }

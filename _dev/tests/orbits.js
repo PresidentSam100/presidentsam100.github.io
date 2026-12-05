@@ -470,8 +470,158 @@ module.exports = async ({ browser, base, check, lib }) => {
     check("orbits: on phones (320, 360, 390 upright, 750 x 340 on the side) and laptops (1366 x 657, 1280 x 600, 1280 x 900) the menu fits whole with nothing to scroll, and in play the chart, the log and every button fit, clear of each other and of the corner buttons",
       bad.length === 0, bad);
   }
+
+  await starWheel({ browser, base, check, lib });
 };
 
 // a push for each chart, [bearing, strength] in tenths, found by
 // _dev/tools/orbits-check.js (the middle of a patch of pushes that chart it)
 const SOLUTIONS = [[0,125],[5,130],[270,220],[2120,105],[1250,105],[1075,495],[365,585],[2645,250],[660,425],[3355,310],[2630,220],[2510,255],[1565,100],[0,260],[230,105],[760,500],[1755,90],[955,280],[30,370],[1860,350],[170,195],[850,185],[1280,180],[940,280],[340,85],[1125,530],[1090,125],[3325,435],[900,305],[320,110]];
+
+// ---- the star wheel behind the plate: faint engraved constellations round
+// the middle of the screen, under everything, taking no clicks, adding no
+// scroll, there (and showing) with Visual FX on and off, at every size. With
+// FX on the wheel turns; a paused chart holds it where it is and it turns
+// again after; turned off on the way it stops where it is (its own clock
+// kept, never sent back); with FX off from the start it lies still.
+async function starWheel({ browser, base, check, lib }) {
+  const { devices } = require("@playwright/test");
+  const fxAt = (off) => ({ before: (pg) => pg.addInitScript((off) => { try { localStorage.setItem("reduceMotion:orbits", off ? "1" : "0"); } catch (e) {} }, off) });
+  const look = (q) => q.evaluate(() => {
+    const s = document.getElementById("wheel");
+    if (!s) return { missing: true };
+    const cs = getComputedStyle(s), B = [...s.querySelectorAll("b")], A = B.map((b) => b.getAnimations()[0]).filter(Boolean);
+    // (how many sit, wholly or in part, in the window just now)
+    const inView = B.filter((b) => { const r = b.querySelector("svg").getBoundingClientRect(); return r.right > 0 && r.bottom > 0 && r.left < innerWidth && r.top < innerHeight; }).length;
+    return {
+      figures: B.length, drawn: B.filter((b) => b.querySelectorAll("svg path").length >= 1 && b.querySelector("svg .st")).length, inView,
+      fixed: cs.position, z: cs.zIndex, events: cs.pointerEvents,
+      t: A[0] ? A[0].currentTime : null, poses: B.map((b) => getComputedStyle(b).transform),
+      anims: A.length, playing: A.filter((x) => x.playState === "running").length, held: document.body.classList.contains("ob-held")
+    };
+  });
+  const changed = (a, b) => a.poses.filter((x, k) => x !== b.poses[k]).length;
+  const moves = async (q) => {
+    const a = await look(q);
+    await q.waitForFunction((t) => { const i = document.querySelector("#wheel b"), x = i && i.getAnimations()[0]; return !!x && x.currentTime > t + 400; }, a.t || 0, { timeout: 6000, polling: 100 }).catch(() => {});
+    const b = await look(q);
+    return { a: a.t, b: b.t, changed: a.missing ? 0 : changed(a, b), playing: b.playing, anims: b.anims, moved: !a.missing && b.t > a.t + 400 && changed(a, b) === b.figures && b.playing === b.anims && b.anims > 0 };
+  };
+  const still = async (q) => {
+    await q.waitForFunction(() => [...document.querySelectorAll("#wheel b")].every((i) => i.getAnimations().every((x) => x.playState !== "running" && !x.pending)), null, { timeout: 5000 }).catch(() => {});
+    const a = await look(q); await q.waitForTimeout(700); const b = await look(q);
+    return { a: a.t, b: b.t, changed: a.missing ? -1 : changed(a, b), playing: b.playing, still: !a.missing && a.t === b.t && changed(a, b) === 0 && b.playing === 0 && b.anims === b.figures && b.figures > 0 };
+  };
+  for (const [label, opts] of [["1280x900", {}], ["1366x657", { viewport: { width: 1366, height: 657 } }], ["1280x600", { viewport: { width: 1280, height: 600 } }],
+    ["1707x890 at 1.5x", { viewport: { width: 1707, height: 890 }, deviceScaleFactor: 1.5 }], ["Pixel 7", devices["Pixel 7"]],
+    ["phone 320x568", { viewport: { width: 320, height: 568 }, isMobile: true, hasTouch: true }], ["sideways 844x390", { viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true }]]) {
+    const c = await lib.newContext(browser, opts);
+    const seen = {};
+    for (const off of [false, true]) {
+      const q = await lib.open(c, base, "games/orbits/", fxAt(off));
+      const r = await look(q);
+      const sh = await q.evaluate(() => { const s = document.getElementById("wheel"); if (!s) return null; const a = document.documentElement.scrollHeight, w = document.documentElement.scrollWidth; s.style.display = "none"; const b = document.documentElement.scrollHeight, v = document.documentElement.scrollWidth; s.style.display = ""; return a === b && w === v; });
+      // (showing: the page with it differs from the page without it, the
+      // plate and the menu hidden for both, so nothing else can differ)
+      let shows = null;
+      if (off && !r.missing) {
+        await q.evaluate(() => { for (const e of document.querySelectorAll(".plate, .panel")) e.style.visibility = "hidden"; });
+        const a = await q.screenshot();
+        await q.evaluate(() => { document.getElementById("wheel").style.visibility = "hidden"; });
+        const b = await q.screenshot();
+        await q.evaluate(() => { document.getElementById("wheel").style.visibility = ""; for (const e of document.querySelectorAll(".plate, .panel")) e.style.visibility = ""; });
+        shows = !a.equals(b);
+      }
+      seen[off ? "off" : "on"] = { figures: r.figures, drawn: r.drawn, inView: r.inView, fixed: r.fixed, z: r.z, events: r.events, noScroll: sh, shows, errs: q.errs.length };
+      await q.close();
+    }
+    const ok = (r) => r.figures >= 10 && r.drawn === r.figures && r.inView >= 2 && r.fixed === "fixed" && r.z === "-1" && r.events === "none" && r.noScroll === true && r.errs === 0;
+    check("orbits, " + label + ": the star wheel's engraved constellations lie behind the plate, some in sight, taking no clicks, adding no scroll, with Visual FX on and off",
+      ok(seen.on) && ok(seen.off) && seen.off.shows === true, seen);
+    await c.close();
+  }
+  // in play the wheel shows in the margins but never through the chart
+  // (the chart only washes the paper: the same paper lies under it)
+  for (const [label, opts] of [["1280x900", {}], ["Pixel 7", devices["Pixel 7"]]]) {
+    const c = await lib.newContext(browser, opts);
+    const q = await lib.open(c, base, "games/orbits/", fxAt(true));
+    await q.click("#play"); await q.waitForTimeout(300);
+    const box = await q.evaluate(() => { const r = document.getElementById("chart").getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height }; });
+    const pics = async () => [await q.screenshot({ clip: box }), await q.screenshot()];
+    const [inA, allA] = await pics();
+    await q.evaluate(() => { const w = document.getElementById("wheel"); if (w) w.style.visibility = "hidden"; });
+    const [inB, allB] = await pics();
+    check("orbits, " + label + ", in play: the star wheel shows in the margins round the chart, never through it",
+      inA.equals(inB) && !allA.equals(allB), { chartSame: inA.equals(inB), pageDiffers: !allA.equals(allB), errs: q.errs });
+    await q.evaluate(() => { document.getElementById("wheel").style.visibility = ""; });
+    // nor behind the words of the log or the helm, wherever the wheel has
+    // turned to: a whole turn in 15 degree steps, the log's and the helm's
+    // boxes the same with the wheel and without it at every one (and at
+    // some, a constellation does pass over one of the boxes)
+    const boxes = await q.evaluate(() => ["log", "helm"].map((id) => {
+      const r = document.getElementById(id).getBoundingClientRect();
+      return { id, x: Math.ceil(r.x), y: Math.ceil(r.y), width: Math.floor(r.right) - Math.ceil(r.x), height: Math.floor(r.bottom) - Math.ceil(r.y) };
+    }));
+    const turn = { steps: 0, over: 0, showed: [] };
+    for (let step = 0; step < 24; step++) {
+      const over = await q.evaluate(([at, boxes]) => {
+        document.querySelectorAll("#wheel b").forEach((b) => b.getAnimations().forEach((a) => { a.currentTime = at; }));
+        const svgs = [...document.querySelectorAll("#wheel svg")].map((s) => s.getBoundingClientRect());
+        return boxes.filter((x) => svgs.some((r) => r.right > x.x && r.left < x.x + x.width && r.bottom > x.y && r.top < x.y + x.height)).length;
+      }, [step * 420000 / 24, boxes]);
+      await q.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+      const withIt = []; for (const x of boxes) withIt.push(await q.screenshot({ clip: x }));
+      await q.evaluate(() => { document.getElementById("wheel").style.visibility = "hidden"; });
+      for (let k = 0; k < boxes.length; k++) if (!withIt[k].equals(await q.screenshot({ clip: boxes[k] }))) turn.showed.push(boxes[k].id + " at " + step * 15 + " deg");
+      await q.evaluate(() => { document.getElementById("wheel").style.visibility = ""; });
+      turn.steps++; if (over) turn.over++;
+    }
+    check("orbits, " + label + ", in play: as the star wheel turns, it never shows behind the words of the log or the helm",
+      turn.steps === 24 && turn.over > 0 && turn.showed.length === 0 && q.errs.length === 0, Object.assign({ boxes, errs: q.errs }, turn));
+    await q.close();
+    // and none of that hangs on a background fixed to the window, which an
+    // iPhone places as if it scrolled with its box (a patch of paper laid
+    // over the wheel that way showed as a patch there): in play, FX off so
+    // nothing moves, the page is the same with every background made to
+    // scroll
+    const r = await lib.open(c, base, "games/orbits/", fxAt(true));
+    await r.click("#play"); await r.waitForTimeout(300);
+    const fixedA = await r.screenshot();
+    await r.addStyleTag({ content: "*, *::before, *::after { background-attachment: scroll !important; }" });
+    await r.evaluate(() => new Promise((f) => requestAnimationFrame(() => requestAnimationFrame(f))));
+    const fixedB = await r.screenshot();
+    check("orbits, " + label + ", in play: the page looks the same where a background fixed to the window scrolls instead, as on an iPhone",
+      fixedA.equals(fixedB) && r.errs.length === 0, { same: fixedA.equals(fixedB), errs: r.errs });
+    await r.close(); await c.close();
+  }
+  const sc = await lib.newContext(browser);
+  let q = await lib.open(sc, base, "games/orbits/", fxAt(false));
+  const onMenu = await moves(q);
+  await q.click("#play");
+  await q.waitForTimeout(200);
+  await q.keyboard.press("p");
+  await q.waitForFunction(() => document.body.classList.contains("ob-held"), null, { timeout: 5000 }).catch(() => {});
+  const held = await still(q);
+  const card = await q.evaluate(() => { const c = document.querySelector(".gs-pause"); return !!c && !c.hidden; });
+  await q.keyboard.press("p");
+  await q.waitForFunction(() => !document.body.classList.contains("ob-held"), null, { timeout: 5000 }).catch(() => {});
+  const again = await moves(q);
+  check("orbits, Visual FX on: the star wheel turns; a paused chart holds it where it is, and it turns again after",
+    onMenu.moved && card && held.still && again.moved, { onMenu, card, held, again });
+  // FX turned off on the way: judged by the wheel's own clock, read in the
+  // same moment the switch is pressed (a busy machine may let it turn on a
+  // little before the pause lands, but never back)
+  const before = await q.evaluate(() => { const i = document.querySelector("#wheel b"), a = i && i.getAnimations()[0]; const t = a ? a.currentTime : null; document.querySelector(".rm-toggle").click(); return t; });
+  const stopped = await still(q);
+  await q.evaluate(() => document.querySelector(".rm-toggle").click());
+  const on = await moves(q);
+  check("orbits, Visual FX turned off on the way: the star wheel stops where it is, no jump; on again it turns on",
+    before > 300 && stopped.b >= before && stopped.b < before + 3000 && stopped.still && on.moved, { before, stopped, on });
+  check("orbits (star wheel): no page errors", q.errs.length === 0, q.errs);
+  await q.close();
+  q = await lib.open(sc, base, "games/orbits/", fxAt(true));
+  const off = await still(q);
+  check("orbits, Visual FX off: the star wheel lies still where it starts", off.still && off.b === 0, off);
+  await q.close();
+  await sc.close();
+}

@@ -34,6 +34,108 @@
   function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
   function count(n, one, many) { return n + " " + (n === 1 ? one : many); }
 
+  // ---- the star wheel behind the plate --------------------------------------------
+  // Faint engraved constellations on a wheel round the middle of the screen,
+  // as on a planisphere (styles.css .wheel): each its stars, [across, down,
+  // brightness: the lower the brighter], and the lines joining them, drawn
+  // a few units to the pixel; then where each sits on the wheel: how far out
+  // (px), at what angle, how many pixels to a unit and how it's turned. Most
+  // far enough out that they pass through the margins round the chart on a
+  // laptop, and below the helm on a phone; the wheel turns them all together.
+  (function starWheel() {
+    var wheel = document.getElementById("wheel");
+    if (!wheel) return;
+    var SKY = {
+      dipper: [[[0, 6, 2], [4, 26, 2], [28, 32, 2.4], [30, 14, 3.3], [46, 10, 1.8], [62, 8, 2.1], [80, 18, 1.9]], [[0, 1], [1, 2], [2, 3], [3, 0], [3, 4], [4, 5], [5, 6]]],
+      cassiopeia: [[[0, 8, 2.2], [20, 26, 2.3], [38, 14, 2.5], [58, 30, 2.7], [78, 10, 3.4]], [[0, 1], [1, 2], [2, 3], [3, 4]]],
+      orion: [[[24, 0, 3.4], [10, 10, 0.5], [44, 14, 1.6], [22, 40, 1.7], [28, 38, 1.7], [34, 36, 2.2], [16, 70, 2.1], [48, 66, 0.2]], [[0, 1], [0, 2], [1, 3], [2, 5], [3, 4], [4, 5], [3, 6], [5, 7]]],
+      cygnus: [[[30, 0, 1.3], [30, 24, 2.2], [30, 62, 3.1], [6, 30, 2.5], [54, 18, 2.9]], [[0, 1], [1, 2], [3, 1], [1, 4]]],
+      lyra: [[[8, 0, 0], [16, 14, 4.3], [24, 12, 4.3], [30, 28, 3.3], [22, 32, 3.5]], [[0, 1], [0, 2], [1, 2], [2, 3], [3, 4], [4, 1]]],
+      leo: [[[8, 40, 1.4], [10, 28, 3.5], [18, 18, 2], [28, 12, 3.4], [22, 4, 3.9], [12, 6, 3], [52, 22, 2.6], [54, 36, 3.3], [78, 32, 2.1]], [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [2, 6], [6, 8], [8, 7], [7, 0]]],
+      scorpius: [[[4, 0, 2.6], [2, 10, 2.3], [0, 20, 2.9], [16, 24, 1], [22, 34, 2.8], [26, 46, 2.3], [30, 58, 3], [36, 68, 3.6], [46, 74, 3.3], [58, 72, 1.9], [64, 64, 3], [60, 56, 1.6]],
+        [[0, 1], [1, 2], [1, 3], [3, 4], [4, 5], [5, 6], [6, 7], [7, 8], [8, 9], [9, 10], [10, 11]]],
+      crown: [[[0, 10, 3.7], [8, 2, 3.7], [18, 0, 2.2], [28, 2, 3.8], [36, 8, 4.1], [42, 16, 4.2]], [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5]]],
+      gemini: [[[0, 0, 1.6], [12, 6, 1.1], [4, 22, 3.5], [8, 40, 3], [10, 58, 2.9], [18, 26, 3.6], [24, 44, 1.9], [28, 56, 3.3]], [[0, 2], [2, 3], [3, 4], [1, 5], [5, 6], [6, 7], [0, 1]]],
+      pleiades: [[[0, 6, 3.6], [8, 0, 2.9], [12, 10, 3.7], [18, 6, 4.2], [6, 14, 3.9], [16, 16, 4.3], [22, 12, 4.4]], []],
+      cross: [[[10, 0, 1.6], [10, 30, 0.8], [0, 14, 1.3], [20, 16, 2.8], [14, 22, 3.6]], [[0, 1], [2, 3]]],
+      eagle: [[[20, 20, 0.8], [16, 12, 2.7], [24, 28, 3.7], [2, 34, 3], [38, 8, 3.4]], [[1, 0], [0, 2], [0, 3], [0, 4]]]
+    };
+    var ON = [["dipper", 360, 200, 1.9, 0], ["cassiopeia", 520, 30, 1.6, 20], ["orion", 430, 110, 1.7, -10], ["cygnus", 600, 290, 1.6, 15],
+      ["lyra", 330, 330, 1.7, 0], ["leo", 700, 160, 1.6, 0], ["scorpius", 560, 240, 1.5, 10], ["crown", 380, 60, 1.8, 0],
+      ["gemini", 760, 340, 1.5, 0], ["pleiades", 470, 260, 1.9, 0], ["cross", 650, 80, 1.6, 0], ["eagle", 820, 210, 1.5, 0],
+      ["pleiades", 880, 120, 1.7, 30], ["dipper", 950, 20, 1.5, 40],
+      // (closer in, for the smallest phones; on a laptop the chart or the card covers them)
+      ["crown", 250, 100, 1.4, 0], ["cassiopeia", 280, 280, 1.3, -15], ["cross", 230, 190, 1.4, 0], ["lyra", 260, 10, 1.4, 0]];
+    var NS = "http://www.w3.org/2000/svg";
+    ON.forEach(function (o) {
+      var c = SKY[o[0]], s = o[3], w = 0, h = 0;
+      c[0].forEach(function (p) { w = Math.max(w, p[0]); h = Math.max(h, p[1]); });
+      var svg = document.createElementNS(NS, "svg"), P = 6;
+      svg.setAttribute("width", ((w + 2 * P) * s).toFixed(1)); svg.setAttribute("height", ((h + 2 * P) * s).toFixed(1));
+      var at = function (p) { return [(p[0] + P) * s, (p[1] + P) * s]; }, lines = "", dots = "", sparks = "";
+      c[1].forEach(function (l) { var a = at(c[0][l[0]]), b = at(c[0][l[1]]); lines += "M" + a[0].toFixed(1) + " " + a[1].toFixed(1) + "L" + b[0].toFixed(1) + " " + b[1].toFixed(1); });
+      c[0].forEach(function (p) {
+        var q = at(p), r = Math.max(0.9, 3.1 - p[2] * 0.5);
+        dots += "M" + (q[0] - r).toFixed(1) + " " + q[1].toFixed(1) + "a" + r.toFixed(2) + " " + r.toFixed(2) + " 0 1 0 " + (2 * r).toFixed(2) + " 0a" + r.toFixed(2) + " " + r.toFixed(2) + " 0 1 0 " + (-2 * r).toFixed(2) + " 0";
+        // (the brightest: a little engraved cross through the dot, as the chart's own stars have)
+        if (p[2] < 1.5) { var k = r * 2.6; sparks += "M" + (q[0] - k).toFixed(1) + " " + q[1].toFixed(1) + "h" + (2 * k).toFixed(1) + "M" + q[0].toFixed(1) + " " + (q[1] - k).toFixed(1) + "v" + (2 * k).toFixed(1); }
+      });
+      [["cl", lines], ["sx", sparks], ["st", dots]].forEach(function (d) { if (!d[1]) return; var e = document.createElementNS(NS, "path"); e.setAttribute("class", d[0]); e.setAttribute("d", d[1]); svg.appendChild(e); });
+      var b = document.createElement("b"), i = document.createElement("i");
+      b.style.setProperty("--a", o[2] + "deg");
+      i.style.setProperty("--r", o[1] + "px");
+      i.style.setProperty("--tilt", o[4] + "deg");
+      i.appendChild(svg); b.appendChild(i); wheel.appendChild(b);
+    });
+  })();
+
+  // While a chart is on the plate the wheel is cut away under it, exactly,
+  // so it never shows through the chart (which only washes the paper), and
+  // round the log's and the helm's words, softly: whole to 4 px round them,
+  // fading over the 16 px past that, so a constellation turning past sinks
+  // into the paper there and comes back out after. Cut, not covered: a patch
+  // of paper laid over the wheel would have to match the page's own, and an
+  // iPhone places a background fixed to the window as if it scrolled, so
+  // the patch would show. The cut is a mask on the wheel, laid again
+  // whenever the chart, the log or the helm moves (layout, below), shows,
+  // hides or changes size.
+  var cutWheel = (function () {
+    var wheel = $("wheel");
+    if (!wheel) return function () {};
+    function box(r, pad) {
+      return "<rect x='" + (r.left - pad).toFixed(1) + "' y='" + (r.top - pad).toFixed(1) + "' width='" + (r.width + 2 * pad).toFixed(1) + "' height='" + (r.height + 2 * pad).toFixed(1) + "'/>";
+    }
+    function cut() {
+      var W = wheel.clientWidth, H = wheel.clientHeight, log = $("log"), hard = "", soft = "";
+      if (W && H && log && !log.hidden) {
+        var c = $("chart").getBoundingClientRect();
+        if (c.width) hard = box(c, 1);
+        ["log", "helm"].forEach(function (id) {
+          var e = $(id), r = e && !e.hidden && e.getBoundingClientRect();
+          if (r && r.width) soft += box(r, 12);
+        });
+      }
+      var url = "";
+      if (hard || soft) {
+        // (an image as big as the wheel, opaque but where the holes are:
+        // white kept, black cut, the soft ones blurred)
+        var svg = "<svg xmlns='http://www.w3.org/2000/svg' width='" + W + "' height='" + H + "'>" +
+          "<filter id='f' x='-1' y='-1' width='3' height='3'><feGaussianBlur stdDeviation='4'/></filter>" +
+          "<mask id='m' maskUnits='userSpaceOnUse' x='0' y='0' width='" + W + "' height='" + H + "'>" +
+          "<rect width='" + W + "' height='" + H + "' fill='#fff'/>" +
+          (soft ? "<g fill='#000' filter='url(#f)'>" + soft + "</g>" : "") + "<g fill='#000'>" + hard + "</g></mask>" +
+          "<rect width='" + W + "' height='" + H + "' mask='url(#m)'/></svg>";
+        url = 'url("data:image/svg+xml,' + encodeURIComponent(svg) + '")';
+      }
+      wheel.style.webkitMaskImage = url; wheel.style.maskImage = url;
+    }
+    if (window.ResizeObserver) {
+      var ro = new ResizeObserver(cut);
+      ["chart", "log", "helm"].forEach(function (id) { if ($(id)) ro.observe($(id)); });
+    }
+    return cut;
+  })();
+
   // ---- records ------------------------------------------------------------------
   // orbits_best: { chart: the launches it took to chart it }
   // orbits_go: { chart: { t: launches so far, a, s: the push, la, ls: the push
@@ -149,6 +251,7 @@
     cv.style.width = side + "px"; cv.style.height = side + "px";
     M = Math.max(9, Math.round(side * 0.03));
     K = (side - 2 * M) / Phys.W;
+    cutWheel();
   }
 
   // a seeded scatter (field stars, dust): the same for a chart every time
@@ -667,6 +770,8 @@
   // ---- the loop, pause and the way out -------------------------------------------------
   var P = GS ? GS.pausable({
     canPause: function () { return state === "aim" || state === "fly"; },
+    // (the star wheel behind the plate holds too, styles.css .wheel)
+    onChange: function (on) { document.body.classList.toggle("ob-held", on); },
     restart: { go: restartChart, title: "Start this chart over?", text: function () { return again ? "The push goes back to where it began." : "The push goes back to where it began; the launches made so far still count."; }, ok: "Start over" },
     menu: toMenu
   }) : { isPaused: function () { return false; } };
