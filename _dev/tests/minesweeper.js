@@ -190,4 +190,112 @@ module.exports = async ({ browser, base, check, lib }) => {
     check("minesweeper (desktop icon, wide board): no page errors", q.errs.length === 0, q.errs);
     await q.close(); await c5.close();
   }
+
+  await screensaver({ browser, base, check, lib });
 };
+
+// ---- the screensaver left running on the desktop: two figures of thin lines
+// (five and four sides) and their echoes, under the windows, taking no
+// clicks, adding no scroll, there (and showing) with Visual FX on and off,
+// on Classic at every size and on Endless. With FX on they drift and change
+// shape; a paused game holds them where they are (Classic and Endless) and
+// they move again after; turned off on the way they stop where they are
+// (their own clocks kept, never sent back); with FX off from the start they
+// lie still.
+async function screensaver({ browser, base, check, lib }) {
+  const { devices } = require("@playwright/test");
+  const fxAt = (off) => ({ before: (pg) => pg.addInitScript((off) => { try { localStorage.setItem("reduceMotion:minesweeper", off ? "1" : "0"); } catch (e) {} }, off) });
+  const look = (q) => q.evaluate(() => {
+    const s = document.getElementById("saver");
+    if (!s) return { missing: true };
+    const cs = getComputedStyle(s), M = [...s.querySelectorAll("b")], E = [...s.querySelectorAll("b > i")];
+    const A = M.concat(E).map((e) => e.getAnimations()[0]).filter(Boolean);
+    const lit = E.filter((e) => { const c = getComputedStyle(e).backgroundColor; return c.startsWith("rgba(") && !c.endsWith(", 0)"); }).length;
+    return {
+      movers: M.length, edges: E.length, lit, fixed: cs.position, z: cs.zIndex, events: cs.pointerEvents,
+      t: A[0] ? A[0].currentTime : null, poses: M.map((e) => getComputedStyle(e).translate).concat(E.map((e) => getComputedStyle(e).transform)),
+      anims: A.length, playing: A.filter((x) => x.playState === "running").length, held: document.body.classList.contains("ms-held")
+    };
+  });
+  const changed = (a, b) => a.poses.filter((x, k) => x !== b.poses[k]).length;
+  const moves = async (q) => {
+    const a = await look(q);
+    await q.waitForFunction((t) => { const i = document.querySelector("#saver b"), x = i && i.getAnimations()[0]; return !!x && x.currentTime > t + 400; }, a.t || 0, { timeout: 6000, polling: 100 }).catch(() => {});
+    const b = await look(q);
+    return { a: a.t, b: b.t, changed: a.missing ? 0 : changed(a, b), playing: b.playing, anims: b.anims, moved: !a.missing && b.t > a.t + 400 && changed(a, b) > 20 && b.playing === b.anims && b.anims === 55 };
+  };
+  const still = async (q) => {
+    await q.waitForFunction(() => [...document.querySelectorAll("#saver b, #saver i")].every((e) => e.getAnimations().every((x) => x.playState !== "running" && !x.pending)), null, { timeout: 5000 }).catch(() => {});
+    const a = await look(q); await q.waitForTimeout(700); const b = await look(q);
+    return { a: a.t, b: b.t, changed: a.missing ? -1 : changed(a, b), playing: b.playing, still: !a.missing && a.t === b.t && changed(a, b) === 0 && b.playing === 0 && b.anims === 55 };
+  };
+  const sizes = [["1280x900", {}], ["1366x657", { viewport: { width: 1366, height: 657 } }], ["1280x600", { viewport: { width: 1280, height: 600 } }],
+    ["1707x890 at 1.5x", { viewport: { width: 1707, height: 890 }, deviceScaleFactor: 1.5 }], ["Pixel 7", devices["Pixel 7"]],
+    ["phone 320x568", { viewport: { width: 320, height: 568 }, isMobile: true, hasTouch: true }], ["sideways 844x390", { viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true }]];
+  for (const [page, at] of [["", sizes], ["endless.html", [sizes[0], sizes[4]]]]) {
+    for (const [label, opts] of at) {
+      const c = await lib.newContext(browser, opts);
+      const seen = {};
+      for (const off of [false, true]) {
+        const q = await lib.open(c, base, "games/minesweeper/" + page, fxAt(off));
+        const r = await look(q);
+        const sh = await q.evaluate(() => { const s = document.getElementById("saver"); if (!s) return null; const a = document.documentElement.scrollHeight, w = document.documentElement.scrollWidth; s.style.display = "none"; const b = document.documentElement.scrollHeight, v = document.documentElement.scrollWidth; s.style.display = ""; return a === b && w === v; });
+        // (showing: the desktop with it differs from the desktop without it; FX off, so nothing else moves)
+        let shows = null;
+        if (off && !r.missing) {
+          const a = await q.screenshot();
+          await q.evaluate(() => { document.getElementById("saver").style.visibility = "hidden"; });
+          const b = await q.screenshot();
+          await q.evaluate(() => { document.getElementById("saver").style.visibility = ""; });
+          shows = !a.equals(b);
+        }
+        seen[off ? "off" : "on"] = { movers: r.movers, edges: r.edges, lit: r.lit, fixed: r.fixed, z: r.z, events: r.events, noScroll: sh, shows, errs: q.errs.length };
+        await q.close();
+      }
+      const ok = (r) => r.movers === 10 && r.edges === 45 && r.lit === 45 && r.fixed === "fixed" && r.z === "-1" && r.events === "none" && r.noScroll === true && r.errs === 0;
+      check("minesweeper" + (page ? " endless" : "") + ", " + label + ": the screensaver (two figures and their echoes) lies on the desktop under the windows, taking no clicks, adding no scroll, with Visual FX on and off",
+        ok(seen.on) && ok(seen.off) && seen.off.shows === true, seen);
+      await c.close();
+    }
+  }
+  const sc = await lib.newContext(browser);
+  // Classic: a game begun by a dig; Endless: a run begun by a flag
+  for (const [page, start] of [["", async (q) => { await q.click('.c[data-i="40"]'); }], ["endless.html", async (q) => {
+    const pt = await q.evaluate(() => { const c = document.querySelectorAll(".field .c"), e = c[Math.floor(c.length / 2)]; e.scrollIntoView({ block: "center" }); const r = e.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; });
+    await q.mouse.click(pt.x, pt.y, { button: "right" });
+  }]]) {
+    const q = await lib.open(sc, base, "games/minesweeper/" + page, fxAt(false));
+    const onMenu = await moves(q);
+    await start(q);
+    await q.waitForTimeout(200);
+    await q.keyboard.press("p");
+    await q.waitForFunction(() => document.body.classList.contains("ms-held"), null, { timeout: 5000 }).catch(() => {});
+    const held = await still(q);
+    const card = await q.evaluate(() => { const c = document.querySelector(".gs-pause"); return !!c && !c.hidden; });
+    await q.keyboard.press("p");
+    await q.waitForFunction(() => !document.body.classList.contains("ms-held"), null, { timeout: 5000 }).catch(() => {});
+    const again = await moves(q);
+    check("minesweeper" + (page ? " endless" : "") + ", Visual FX on: the screensaver drifts and changes shape; a paused game holds it where it is, and it moves again after",
+      onMenu.moved && card && held.still && again.moved, { onMenu, card, held, again });
+    if (!page) {
+      // FX turned off on the way: judged by its own clock, read in the same
+      // moment the switch is pressed (a busy machine may let it move on a
+      // little before the pause lands, but never back)
+      const before = await q.evaluate(() => { const i = document.querySelector("#saver b"), a = i && i.getAnimations()[0]; const t = a ? a.currentTime : null; document.querySelector(".rm-toggle").click(); return t; });
+      const stopped = await still(q);
+      await q.evaluate(() => document.querySelector(".rm-toggle").click());
+      const on = await moves(q);
+      check("minesweeper, Visual FX turned off on the way: the screensaver stops where it is, no jump; on again it moves on",
+        before > 300 && stopped.b >= before && stopped.b < before + 3000 && stopped.still && on.moved, { before, stopped, on });
+    }
+    check("minesweeper" + (page ? " endless" : "") + " (screensaver): no page errors", q.errs.length === 0, q.errs);
+    await q.close();
+  }
+  for (const page of ["", "endless.html"]) {
+    const q = await lib.open(sc, base, "games/minesweeper/" + page, fxAt(true));
+    const off = await still(q);
+    check("minesweeper" + (page ? " endless" : "") + ", Visual FX off: the screensaver lies still where it starts", off.still && off.b === 0, off);
+    await q.close();
+  }
+  await sc.close();
+}

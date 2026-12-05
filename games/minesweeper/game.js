@@ -780,6 +780,7 @@
     canPause: () => state === "playing",
     onChange: (paused) => {
       fieldEl.classList.toggle("paused", paused);
+      document.body.classList.toggle("ms-held", paused);   // (the screensaver on the desktop holds too, saver.js)
       if (paused) stopClock();
       else if (state === "playing") startClock();
     },

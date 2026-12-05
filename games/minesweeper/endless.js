@@ -685,7 +685,8 @@
   // ---- pause -------------------------------------------------------------
   const PAUSE = GameShell.pausable({
     canPause: () => state === "playing",
-    onChange: (paused) => fieldEl.classList.toggle("paused", paused),
+    // (the screensaver on the desktop holds too, saver.js)
+    onChange: (paused) => { fieldEl.classList.toggle("paused", paused); document.body.classList.toggle("ms-held", paused); },
     restart: () => newGame(),   // on the card: a new run from the first row
   });
   // C / D are the Classic and Daily tabs (their keycaps are on them)
