@@ -206,6 +206,65 @@ html.fx-off .antenna.flash-l::before, html.fx-off .antenna.flash-r::after {
   background: radial-gradient(ellipse at center, rgba(0, 0, 0, 0.55), rgba(0, 0, 0, 0) 70%);
 }
 
+/* ---- the lava lamp ----
+   A lava lamp stands on the same sideboard as the set, just behind its right
+   end: a copper cone for a base, the glass of violet liquid, a small cap. The
+   bulb in the base lights it from below, dimly, so it never outshines the
+   screen, and a faint warm glow falls on the wallpaper round it. Its orange
+   wax rises and falls in the liquid: three blobs, each at its own pace (13 to
+   23 s a rise), stretching as they climb and rounding as they sink, over a
+   pool of wax that swells and settles. With Visual FX on they move; held
+   while a rally is paused; with FX off they hang where they are (as first
+   seen, from the start). Sized with the screen, it stands below where the
+   paddle buttons go beside the set on a touch screen, and as far beside the
+   set as the window allows (where the room is narrow, partly behind it).
+   game.js puts it in its place: fixed, since the page clips anything beside
+   the set that is placed from it. */
+.lava {
+  --lh: calc(var(--sw) * 0.26); --lw: calc(var(--lh) / 3.6);
+  position: fixed; z-index: -1; left: 0; top: 0;
+  width: var(--lw); height: var(--lh); pointer-events: none;
+}
+/* the warm glow on the wall */
+.lava::before {
+  content: ""; position: absolute; left: -180%; right: -180%; top: -40%; bottom: 10%;
+  background: radial-gradient(closest-side, rgba(255, 130, 70, 0.09), rgba(255, 130, 70, 0.03) 55%, rgba(255, 130, 70, 0));
+}
+.lava .base, .lava .cap {
+  position: absolute; left: 0; right: 0;
+  background: linear-gradient(90deg, #22170f, #6a4630 38%, #8a6044 48%, #3d291c 72%, #1a110b);
+}
+.lava .base { bottom: 0; height: 30%; clip-path: polygon(0 100%, 100% 100%, 79% 0, 21% 0); }
+.lava .cap { top: 0; height: 14%; clip-path: polygon(33% 100%, 67% 100%, 60% 0, 40% 0); }
+.lava .globe {
+  position: absolute; left: 0; right: 0; bottom: 29%; height: 58%; overflow: hidden;
+  clip-path: polygon(21% 100%, 79% 100%, 90% 66%, 67% 0, 33% 0, 10% 66%);
+  background:
+    radial-gradient(ellipse 60% 45% at 50% 100%, rgba(255, 170, 90, 0.38), rgba(255, 170, 90, 0)),
+    linear-gradient(90deg, rgba(0, 0, 0, 0.35), rgba(255, 255, 255, 0.06) 42%, rgba(0, 0, 0, 0.3)),
+    linear-gradient(180deg, #2a1230, #4a1c44 70%, #5e2440);
+}
+/* the wax: a pool at the bottom, then three blobs */
+.lava .globe i {
+  position: absolute; bottom: 0; left: var(--x); width: var(--s); aspect-ratio: 5 / 6; border-radius: 50%;
+  background: radial-gradient(circle at 42% 34%, #f0955a, #c65230 55%, #8e3220);
+  /* (!important, and more particular than motion-toggle.js's FX-off rule,
+     which would end each rise at once and drop the wax back: here FX off
+     holds it where it is) */
+  animation: lava-rise var(--d) ease-in-out var(--at) infinite alternate paused !important;
+}
+html.fx-on body:not(.lamp-held) .lava .globe i { animation-play-state: running !important; }
+@keyframes lava-rise {
+  from { transform: translateY(12%) scale(1.05, 0.85); }
+  45% { transform: translateY(calc(var(--lh) * -0.2)) scale(0.88, 1.18); }
+  to { transform: translateY(calc(var(--lh) * var(--top))) scale(1, 1); }
+}
+.lava .globe i:nth-child(1) { --x: 14%; --s: 72%; aspect-ratio: 5 / 2; bottom: -6%; --d: 6s; --at: -2s; animation-name: lava-pool !important; }
+@keyframes lava-pool { to { transform: scale(1.06, 1.25); } }
+.lava .globe i:nth-child(2) { --x: 30%; --s: 34%; --d: 17s; --at: -6s; --top: -0.4; }
+.lava .globe i:nth-child(3) { --x: 50%; --s: 24%; --d: 23s; --at: -19s; --top: -0.34; }
+.lava .globe i:nth-child(4) { --x: 38%; --s: 18%; --d: 13s; --at: -4s; --top: -0.46; }
+
 /* ---- what's on the screen ---- */
 .overlay {
   position: absolute; inset: 0; z-index: 10;
@@ -370,6 +429,15 @@ html.fx-off .antenna.flash-l::before, html.fx-off .antenna.flash-r::after {
 @media (pointer: coarse) and (max-height: 520px) {
   .knobs { flex-direction: row; align-items: flex-end; gap: 6px; }
   .knob small { letter-spacing: 0.02em; }
+}
+/* a phone held upright has no room beside the set: the lava lamp stands on
+   top of it, at its right end, short enough to stay under the corner buttons
+   (no taller than the rabbit ears reach) */
+@media (max-width: 700px) and (min-height: 521px) {
+  .lava { --lh: 72px; }
+}
+@media (pointer: coarse) and (max-width: 700px) and (min-height: 521px) and (max-height: 600px) {
+  .lava { --lh: 56px; }
 }
 
 /* tasteful entrance + interaction motion (auto-disabled by reduce-motion) */

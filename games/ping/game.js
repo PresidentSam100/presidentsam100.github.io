@@ -159,6 +159,23 @@ function placePads() {
 }
 window.addEventListener("resize", placePads);
 
+// The lava lamp's place (its look is in styles.css): on the sideboard beside
+// the set, its foot level with the set's feet, just behind the cabinet's right
+// end, and as far out as the window leaves room for (where that's narrow, more
+// of it behind the set). A phone held upright has no room beside the set, so
+// there the lamp stands on top of it, near its right end.
+function placeLamp() {
+  const lamp = document.querySelector(".lava");
+  if (!lamp) return;
+  const cab = document.querySelector(".cabinet").getBoundingClientRect(), tv = document.querySelector(".tv").getBoundingClientRect();
+  const w = lamp.offsetWidth, h = lamp.offsetHeight;
+  const x = UPRIGHT.matches ? cab.right - 20 - w : Math.min(cab.right - 10, innerWidth - 6 - w);
+  lamp.style.left = Math.round(x) + "px";
+  lamp.style.top = Math.round((UPRIGHT.matches ? cab.top : tv.bottom) - h) + "px";
+}
+placeLamp();
+window.addEventListener("resize", placeLamp);
+
 function resetBall(dir) {
   // center the SQUARE (top-left origin) so it sits dead-center, not offset by its size
   ball.x = (W - BALL_SIZE) / 2;
@@ -459,7 +476,8 @@ controlsEl.querySelector(".ctrl-win").textContent = "First to " + WIN_SCORE + " 
 // runs out.
 const PAUSE = window.GameShell ? GameShell.pausable({
   canPause: () => state === "playing",
-  onChange: (paused) => { if (paused) releaseKeys(); },
+  // (the lava lamp's wax holds too, styles.css)
+  onChange: (paused) => { if (paused) releaseKeys(); document.body.classList.toggle("lamp-held", paused); },
   // on the card: the same match again from 0 to 0, or back to pick 1 or 2 players
   restart: () => startGame(players),
   menu: toMenu
