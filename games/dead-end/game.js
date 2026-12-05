@@ -336,7 +336,8 @@
 
   // ---- pause, leaving, and the menus' keys -------------------------------------------------------
   var P = window.GameShell && GameShell.pausable ? GameShell.pausable({ canPause: function () { return ui === "run" && !!st && (st.status === "play" || st.status === "ready") && started; },
-    restart: function () { startRun(mode); }, menu: toMenu }) : null;   // on the card: this mode again from the first street, or back to the modes
+    restart: function () { startRun(mode); }, menu: toMenu,   // on the card: this mode again from the first street, or back to the modes
+    onChange: function (on) { document.body.classList.toggle("de-held", on); } }) : null;   // (the moths in the firelight hold too: styles.css)
   // Leaving asks first once a run is under way (the first step taken), until it's over
   if (window.GameShell && GameShell.guardLeave) GameShell.guardLeave(P ? { active: inRun, pausable: P } : inRun);
   if (window.GameShell && GameShell.menuKeys) {

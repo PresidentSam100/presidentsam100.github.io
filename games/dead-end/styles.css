@@ -8,9 +8,9 @@
    you). Road-sign yellow on black is this game's alone: no other page on
    the site is a street.
 
-   Visual FX on (body.fxon): the sign swings a little on its post and the
-   firelight wavers; the block itself (the canvas) sways, flickers and
-   shakes from game.js. Off: all of it held still.
+   Visual FX on (body.fxon): the sign swings a little on its post and moths
+   circle in the two fires' glow; the block itself (the canvas) sways,
+   flickers and shakes from game.js. Off: all of it held still.
    ===================================================================== */
 
 :root {
@@ -45,7 +45,35 @@ body {
   display: flex; flex-direction: column; align-items: center;
   padding: 52px 10px 12px;
   user-select: none;
+  isolation: isolate;   /* (so the moths, a layer of their own, lie on the street under everything) */
 }
+
+/* Moths in the firelight: where each fire's light falls on the street (the
+   two glows above), three moths circle it, each on its own round, near or
+   wide, and its own pace, one the other way about, weaving in and out as
+   they go and beating their wings. Small, pale, lit warm by the fire, behind
+   the sign, the block and the notices, taking no clicks. With Visual FX on
+   they fly, on the menu and in a run, held while the run is paused
+   (body.de-held, game.js); with FX off they hang where they are, spread
+   round the light. */
+.moths { position: fixed; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; }
+.moths b { position: absolute; left: var(--x); top: var(--y); }
+.moths i { position: absolute; left: 0; top: 0; }
+.moths span {
+  position: absolute; left: -6px; top: -5px; width: 12px; height: 10px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 16'%3E%3Cpath d='M10 5C7 0 1 0 .6 3.6.2 8 5.6 10 10 8Z' fill='%23eddcb8'/%3E%3Cpath d='M10 5c3-5 9-5 9.4-1.4.4 4.4-5 6.4-9.4 4.4Z' fill='%23eddcb8'/%3E%3Cpath d='M10 5C8 3 3 3 2.4 5' fill='none' stroke='%23b39a72' stroke-width='.9'/%3E%3Cpath d='M10 5c2-2 7-2 7.6 0' fill='none' stroke='%23b39a72' stroke-width='.9'/%3E%3Cellipse cx='10' cy='8' rx='1.4' ry='4.6' fill='%237d6a4c'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
+  opacity: 0.85; filter: drop-shadow(0 0 2.5px rgba(255, 170, 80, 0.75));
+  translate: var(--r) 0; rotate: var(--face, 180deg);
+}
+/* (!important, and more particular than motion-toggle.js's FX-off rule,
+   which would end the flight at once and drop every moth back to its start:
+   here FX off holds each where it is) */
+.moths i { animation: de-round var(--t) linear var(--d) infinite var(--dir, normal) paused !important; }
+.moths span { animation: de-weave var(--w) ease-in-out var(--d) infinite alternate paused, de-wings 0.13s linear infinite alternate paused !important; }
+html.fx-on body:not(.de-held) .moths i, html.fx-on body:not(.de-held) .moths span { animation-play-state: running !important; }
+@keyframes de-round { to { transform: rotate(360deg); } }
+@keyframes de-weave { from { translate: calc(var(--r) - 9px) -5px; } to { translate: calc(var(--r) + 9px) 5px; } }
+@keyframes de-wings { from { scale: 1 1; } to { scale: 0.35 1; } }
 
 .nav-back-games {
   position: fixed; top: 14px; left: 16px; z-index: 50;
@@ -106,11 +134,12 @@ body {
 /* (the sign's swing, once Visual FX has been on (fxseen, game.js), is always
    there, paused: !important and more particular than motion-toggle.js's
    FX-off rule, which would end it at once and snap the sign back. With FX on
-   it swings; off, it stops where it is. It starts a quarter of the way in, at
-   its upright 45 degrees, mid-swing, so FX first turned on starts it from the
-   sign as it stands; till then the sign stands as it always has) */
+   it swings, held while a run is paused (de-held, as the moths are); off, it
+   stops where it is. It starts a quarter of the way in, at its upright 45
+   degrees, mid-swing, so FX first turned on starts it from the sign as it
+   stands; till then the sign stands as it always has) */
 body.fxseen .sign { animation: de-swing 5.5s ease-in-out -1.375s infinite paused !important; }
-body.fxon .sign { animation-play-state: running !important; }
+body.fxon:not(.de-held) .sign { animation-play-state: running !important; }
 @keyframes de-swing { 0%, 100% { transform: rotate(43.6deg); } 50% { transform: rotate(46.4deg); } }
 
 .hud {

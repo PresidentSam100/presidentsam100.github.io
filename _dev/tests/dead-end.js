@@ -304,4 +304,115 @@ module.exports = async ({ browser, base, check, lib }) => {
       await c.close();
     }
   }
+
+  // ---- moths in the firelight: three circling each fire's glow off to the
+  // sides of the street, a layer of their own under everything, taking no
+  // clicks, adding no scroll; on a laptop they show beside the block, clear
+  // of it and of the sign. With Visual FX on they fly, on the menu and in a
+  // run; a paused run holds them where they are, and they fly again on resume
+  // (and after the pause card's Menu); turned off on the way they stop where
+  // they are (their own clocks kept, never sent back); with FX off from the
+  // start they hang still, spread round the light.
+  {
+    const touch = (w, h) => ({ viewport: { width: w, height: h }, isMobile: true, hasTouch: true });
+    const fxAt = (off) => ({ before: (pg) => pg.addInitScript((off) => { try { localStorage.setItem("reduceMotion:dead-end", off ? "1" : "0"); } catch (e) {} }, off) });
+    // the layer's look, and the first moth's flight: its round's own clock and where it is
+    const look = (q) => q.evaluate(() => {
+      const s = document.querySelector(".moths");
+      if (!s) return { missing: true };
+      const cs = getComputedStyle(s), moths = [...s.querySelectorAll("span")], rounds = [...s.querySelectorAll("i")];
+      const a = rounds[0] && rounds[0].getAnimations().find((x) => x.animationName === "de-round");
+      const r0 = moths[0] && moths[0].getBoundingClientRect();
+      const all = s.getAnimations({ subtree: true });
+      return { fixed: cs.position, z: cs.zIndex, events: cs.pointerEvents, iso: getComputedStyle(document.body).isolation, fires: s.children.length, moths: moths.length,
+        painted: moths.filter((m) => getComputedStyle(m).backgroundImage.startsWith('url("data:image/svg+xml')).length,
+        t: a ? a.currentTime : null, x: r0 ? +(r0.left + r0.width / 2).toFixed(1) : null, y: r0 ? +(r0.top + r0.height / 2).toFixed(1) : null,
+        anims: all.length, playing: all.filter((x) => x.playState === "running").length };
+    });
+    const after = (q, t) => q.waitForFunction((t) => { const i = document.querySelector(".moths i"), x = i && i.getAnimations()[0]; return !!x && x.currentTime > t + 400; }, t || 0, { timeout: 6000, polling: 100 }).catch(() => {});
+    const moves = async (q) => {
+      const a = await look(q); await after(q, a.t); const b = await look(q);
+      return { a: { t: a.t, x: a.x, y: a.y }, b: { t: b.t, x: b.x, y: b.y }, playing: b.playing, moved: !a.missing && b.t > a.t + 400 && (b.x !== a.x || b.y !== a.y) && b.playing === 18 };
+    };
+    const still = async (q) => {
+      await q.waitForFunction(() => { const s = document.querySelector(".moths"); return !!s && s.getAnimations({ subtree: true }).every((x) => x.playState !== "running" && !x.pending); }, null, { timeout: 5000 }).catch(() => {});
+      const a = await look(q); await q.waitForTimeout(700); const b = await look(q);
+      return { a: { t: a.t, x: a.x, y: a.y }, b: { t: b.t, x: b.x, y: b.y }, still: !a.missing && a.t === b.t && a.x === b.x && a.y === b.y && b.playing === 0 && b.anims === 18 };
+    };
+    for (const [label, opts, laptop] of [["1280x900", {}, true], ["1366x657", { viewport: { width: 1366, height: 657 } }, true], ["1280x600", { viewport: { width: 1280, height: 600 } }, true],
+      ["1707x890", { viewport: { width: 1707, height: 890 }, deviceScaleFactor: 1.5 }, true], ["Pixel 7", devices["Pixel 7"]], ["phone 320x568", touch(320, 568)], ["sideways 844x390", touch(844, 390)]]) {
+      const c = await lib.newContext(browser, opts);
+      const seen = {};
+      for (const off of [false, true]) {
+        const q = await lib.open(c, base, "games/dead-end/", fxAt(off));
+        await q.keyboard.press("Enter"); await q.waitForTimeout(250);
+        const r = await look(q);
+        // (nothing to scroll that wasn't there without them; a press lands on the street, never a moth;
+        // on a laptop every moth shows, on the screen and clear of the block, the sign and the HUD)
+        const m = await q.evaluate(() => {
+          const s = document.querySelector(".moths"); if (!s) return null;
+          const a = document.documentElement.scrollHeight, w = document.documentElement.scrollWidth; s.style.display = "none"; const b = document.documentElement.scrollHeight, v = document.documentElement.scrollWidth; s.style.display = "";
+          const covers = ["#stage", "#hud", ".sign", "#blade", ".nav-back-games", ".gs-corner"].flatMap((k) => [...document.querySelectorAll(k)]).filter((e) => e.offsetWidth).map((e) => e.getBoundingClientRect());
+          const shown = [...s.querySelectorAll("span")].filter((e) => { const r = e.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight && !covers.some((o) => r.left < o.right && o.left < r.right && r.top < o.bottom && o.top < r.bottom); }).length;
+          const through = [...s.querySelectorAll("span")].every((e) => { const r = e.getBoundingClientRect(), h = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !h || !s.contains(h); });
+          return { noScroll: a === b && w === v, shown, through };
+        });
+        seen[off ? "off" : "on"] = Object.assign(r, m, { errs: q.errs.length });
+        await q.close();
+      }
+      const ok = (r) => !r.missing && r.fixed === "fixed" && r.z === "-1" && r.events === "none" && r.iso === "isolate" && r.fires === 2 && r.moths === 6 && r.painted === 6 &&
+        r.noScroll === true && r.through && (!laptop || r.shown === 6) && r.errs === 0;
+      check("dead-end, " + label + ": moths circle the two fires' glow under everything, taking no clicks, adding no scroll" + (laptop ? ", all six showing beside the block" : "") + ", with Visual FX on and off",
+        ok(seen.on) && ok(seen.off), seen);
+      await c.close();
+    }
+    const sc = await lib.newContext(browser);
+    let q = await lib.open(sc, base, "games/dead-end/", fxAt(false));
+    const onMenu = await moves(q);
+    await q.keyboard.press("Enter"); await q.waitForTimeout(250);
+    await q.keyboard.press("ArrowLeft"); await q.waitForTimeout(300);
+    const inRun = await moves(q);
+    await q.keyboard.press("p");
+    await q.waitForFunction(() => document.body.classList.contains("de-held"), null, { timeout: 5000 }).catch(() => {});
+    const held = await still(q);
+    const pausedNow = await q.evaluate(() => !!document.querySelector(".gs-pause:not([hidden]):not(.gs-dialog)"));
+    // (the sign on its post holds with them: its swing's clock still across the pause)
+    const signClock = () => q.evaluate(() => { const a = document.querySelector(".sign").getAnimations()[0]; return a ? { t: Math.round(a.currentTime), state: a.playState } : null; });
+    const sign1 = await signClock(); await q.waitForTimeout(500); const sign2 = await signClock();
+    const signHeld = !!sign1 && !!sign2 && sign1.t === sign2.t && sign2.state === "paused";
+    await q.keyboard.press("p");
+    await q.waitForFunction(() => !document.body.classList.contains("de-held"), null, { timeout: 5000 }).catch(() => {});
+    const again = await moves(q);
+    const signOn = await signClock();
+    // (and leaving a paused run by the card's Menu lets them fly on the menu)
+    await q.keyboard.press("p");
+    await q.waitForFunction(() => document.body.classList.contains("de-held"), null, { timeout: 5000 }).catch(() => {});
+    await q.evaluate(() => { const b = [...document.querySelectorAll(".gs-pause button")].find((x) => /menu/i.test(x.textContent)); if (b) b.click(); });
+    await q.waitForTimeout(300);
+    // (it asks first, a run under way: Quit)
+    await q.evaluate(() => { const b = [...document.querySelectorAll(".gs-dialog button")].find((x) => /^\s*Quit/.test(x.textContent)); if (b) b.click(); });
+    await q.waitForFunction(() => DeadEnd.ui() === "menu", null, { timeout: 5000 }).catch(() => {});
+    const menuAfter = await moves(q);
+    check("dead-end, Visual FX on: the moths circle the firelight, on the menu and in a run; a paused run holds them where they are (and the sign's swing with them), and they fly again on resume and after the pause card's Menu",
+      onMenu.moved && inRun.moved && pausedNow && held.still && signHeld && !!signOn && signOn.state === "running" && again.moved && menuAfter.moved,
+      { onMenu, inRun, pausedNow, held, sign: [sign1, sign2, signOn], again, menuAfter, ui: await q.evaluate(() => DeadEnd.ui()) });
+    // FX turned off on the way: judged by a moth's own clock, read in the
+    // same moment the switch is pressed (a busy machine may let it fly on a
+    // little before the pause lands, but never back)
+    const before = await q.evaluate(() => { const a = document.querySelector(".moths i").getAnimations()[0]; const t = a ? a.currentTime : null; document.querySelector(".rm-toggle").click(); return t; });
+    const stopped = await still(q);
+    await q.evaluate(() => document.querySelector(".rm-toggle").click());
+    const on = await moves(q);
+    check("dead-end, Visual FX turned off on the way: the moths stop where they are, no jump; on again they fly on",
+      before > 300 && stopped.b.t >= before && stopped.b.t < before + 3000 && stopped.still && on.moved, { before, stopped, on });
+    check("dead-end (moths): no page errors", q.errs.length === 0, q.errs);
+    await q.close();
+    q = await lib.open(sc, base, "games/dead-end/", fxAt(true));
+    const off = await still(q);
+    // (spread round the light: the six not bunched, each at its own spot on its round)
+    const spread = await q.evaluate(() => [...document.querySelectorAll(".moths span")].map((m) => { const r = m.getBoundingClientRect(); return Math.round(r.left) + "," + Math.round(r.top); }));
+    check("dead-end, Visual FX off: the moths hang still where they start, spread round the light", off.still && off.b.t === 0 && new Set(spread).size === 6, { off, spread });
+    await q.close();
+    await sc.close();
+  }
 };
