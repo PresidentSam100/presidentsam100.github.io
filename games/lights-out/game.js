@@ -679,11 +679,45 @@
   window.addEventListener("reducemotionchange", frontFx);
   frontFx();
 
+  // Rain past the marquee (.rain's two layers, far and near: styles.css lets
+  // them fall): each a tile of thin streaks, painted once from a fixed seed,
+  // so the rain is the same on every visit, at twice the screen's pixels so a
+  // sharp screen keeps them fine. A streak is a pale warm line, brightest at
+  // its foot and fading up its length: the bulbs' light caught in a drop.
+  (function paintRain() {
+    var layers = document.querySelectorAll(".rain i");
+    var seed = 0x10a1e5;
+    function rnd() { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; }
+    // [tile width and height (css px), streaks, length low and high, alpha low and high, line width]
+    var L = [[170, 240, 16, 10, 18, 0.16, 0.3, 1], [250, 320, 9, 18, 30, 0.26, 0.42, 1.3]];
+    Array.prototype.forEach.call(layers, function (el, k) {
+      var p = L[k];
+      if (!p) return;
+      var S = 2, c = document.createElement("canvas");
+      c.width = p[0] * S; c.height = p[1] * S;
+      var g = c.getContext("2d");
+      g.scale(S, S); g.lineCap = "round"; g.lineWidth = p[7];
+      for (var i = 0; i < p[2]; i++) {
+        var x = rnd() * p[0], y = rnd() * p[1], len = p[3] + rnd() * (p[4] - p[3]), a = p[5] + rnd() * (p[6] - p[5]);
+        // (drawn again a tile over wherever it crosses an edge, so the tile repeats without a seam)
+        for (var dx = -1; dx <= 1; dx++) for (var dy = -1; dy <= 1; dy++) {
+          var X = x + dx * p[0], Y = y + dy * p[1], grad = g.createLinearGradient(X, Y, X, Y + len);
+          grad.addColorStop(0, "rgba(255, 236, 200, 0)");
+          grad.addColorStop(1, "rgba(255, 236, 200, " + a.toFixed(3) + ")");
+          g.strokeStyle = grad;
+          g.beginPath(); g.moveTo(X, Y); g.lineTo(X, Y + len); g.stroke();
+        }
+      }
+      el.style.backgroundImage = "url(" + c.toDataURL() + ")";
+    });
+  })();
+
   // ---- leaving -----------------------------------------------------------------------
   // Leaving asks first once a sign has been pressed (or hinted), and all through
   // a last reel run past level 1, its "Next level" card included. No sign is saved
   // part-way (lightsout_zen keeps only tallies), so zen and daily signs count
-  // too; the menu, a fresh sign and the results don't. There's no pause.
+  // too; the menu, a fresh sign and the results don't. Nothing runs on a clock,
+  // so the box asks without pausing the sign first.
   if (window.GameShell && GameShell.guardLeave) GameShell.guardLeave(function () {
     if (state === "play") return moves > 0 || (mode === "windup" && level > 1);
     return state === "over" && mode === "windup" && closed;
@@ -694,7 +728,9 @@
   if (window.GameShell && GameShell.pausable) GameShell.pausable({
     canPause: function () { return state === "play"; }, auto: false, hold: true,
     restart: function () { startRun(mode); },
-    menu: toMenu
+    menu: toMenu,
+    // (the rain and the rays over the front hold too, styles.css)
+    onChange: function (on) { document.body.classList.toggle("lo-held", on); }
   });
 
   // ---- go ---------------------------------------------------------------------------

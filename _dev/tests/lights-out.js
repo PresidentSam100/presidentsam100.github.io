@@ -155,8 +155,9 @@ module.exports = async ({ browser, base, check, lib }) => {
       if (!h) return null;
       const rg = document.createRange(); rg.selectNodeContents(document.querySelector(".sign h1"));
       const tr = rg.getBoundingClientRect(), title = { l: tr.left, t: tr.top, r: tr.right, b: tr.bottom }, b = box(h);
+      // (the corner buttons: what's fixed along the top, but not the rain, which lies under everything)
       const others = [title, box(document.querySelector(".letterboard")), box(document.getElementById("board"))]
-        .concat([...document.querySelectorAll("body *")].filter((e) => getComputedStyle(e).position === "fixed" && e.offsetWidth > 0 && e.getBoundingClientRect().top < 80 && !e.closest(".panel")).map(box));
+        .concat([...document.querySelectorAll("body *")].filter((e) => getComputedStyle(e).position === "fixed" && e.offsetWidth > 0 && e.getBoundingClientRect().top < 80 && !e.closest(".panel") && !e.closest(".rain")).map(box));
       return { text: h.textContent.trim(), b, size: parseFloat(getComputedStyle(h).fontSize), vw: innerWidth, vh: innerHeight,
         sh: document.documentElement.scrollHeight, hits: others.filter((o) => meet(b, o)).length, onSign: meet(b, box(document.querySelector(".sign"))) };
     });
@@ -341,5 +342,111 @@ module.exports = async ({ browser, base, check, lib }) => {
     check("lights-out: with Visual FX on the fan of rays over the front sweeps to and fro; opened with FX off it stands straight and still",
       got.on.a.running === 1 && got.on.b.running === 1 && got.on.a.tf !== got.on.b.tf && !still(got.on.b.tf) &&
       got.off.a.n === 0 && still(got.off.a.tf) && got.off.b.tf === got.off.a.tf, got);
+  }
+
+  // ---- rain past the marquee, catching the bulbs' light: two painted layers
+  // of streaks over the tiles, under the sign, the board and the cards,
+  // taking no clicks, adding no scroll, lit most round the sign and dimmer
+  // once the last bulb is out. With Visual FX on it falls, on the menu and in
+  // play; a paused sign holds it where it is (the rays too), and it falls
+  // again on resume (and after the pause card's Menu); turned off on the way
+  // it stops where it is (its own clock kept, never sent back); with FX off
+  // from the start it hangs still.
+  {
+    const { devices } = require("@playwright/test");
+    const touch = (w, h) => ({ viewport: { width: w, height: h }, isMobile: true, hasTouch: true });
+    const fxAt = (off) => ({ before: (pg) => pg.addInitScript((off) => { try { localStorage.setItem("reduceMotion:lights-out", off ? "1" : "0"); } catch (e) {} }, off) });
+    // the layer's look, and the far layer's fall by its own clock and place
+    const look = (q) => q.evaluate(() => {
+      const s = document.querySelector(".rain");
+      if (!s) return { missing: true };
+      const cs = getComputedStyle(s), L = [...s.querySelectorAll("i")], far = L[0], a = far && far.getAnimations().find((x) => x.animationName === "lo-rain-far");
+      const all = s.getAnimations({ subtree: true });
+      return { fixed: cs.position, z: cs.zIndex, events: cs.pointerEvents, masked: (cs.maskImage || cs.webkitMaskImage || "").startsWith("radial-gradient"), o: +cs.opacity,
+        layers: L.length, painted: L.filter((i) => getComputedStyle(i).backgroundImage.startsWith('url("data:image/png')).length,
+        t: a ? a.currentTime : null, y: far ? +new DOMMatrix(getComputedStyle(far).transform).m42.toFixed(2) : null, anims: all.length, playing: all.filter((x) => x.playState === "running").length };
+    });
+    const rays = (q) => q.evaluate(() => { const a = document.getAnimations().find((x) => x.animationName === "lo-sweep"); return a ? a.playState : null; });
+    const after = (q, t) => q.waitForFunction((t) => { const i = document.querySelector(".rain i"), x = i && i.getAnimations()[0]; return !!x && x.currentTime > t + 400; }, t || 0, { timeout: 6000, polling: 100 }).catch(() => {});
+    const moves = async (q) => {
+      const a = await look(q); await after(q, a.t); const b = await look(q);
+      return { a: { t: a.t, y: a.y }, b: { t: b.t, y: b.y }, playing: b.playing, moved: !a.missing && b.t > a.t + 400 && b.y !== a.y && b.playing === 2 };
+    };
+    const still = async (q) => {
+      await q.waitForFunction(() => { const s = document.querySelector(".rain"); return !!s && s.getAnimations({ subtree: true }).every((x) => x.playState !== "running" && !x.pending); }, null, { timeout: 5000 }).catch(() => {});
+      const a = await look(q); await q.waitForTimeout(700); const b = await look(q);
+      return { a: { t: a.t, y: a.y }, b: { t: b.t, y: b.y }, still: !a.missing && a.t === b.t && a.y === b.y && b.playing === 0 && b.anims === 2 };
+    };
+    for (const [label, opts] of [["1280x900", {}], ["1366x657", { viewport: { width: 1366, height: 657 } }], ["1280x600", { viewport: { width: 1280, height: 600 } }],
+      ["1707x890", { viewport: { width: 1707, height: 890 }, deviceScaleFactor: 1.5 }], ["Pixel 7", devices["Pixel 7"]], ["phone 320x568", touch(320, 568)], ["sideways 844x390", touch(844, 390)]]) {
+      const c = await lib.newContext(browser, opts);
+      const seen = {};
+      for (const off of [false, true]) {
+        const q = await lib.open(c, base, "games/lights-out/", fxAt(off));
+        await q.evaluate(() => LightsOut.start("zen")); await q.waitForTimeout(200);
+        const r = await look(q);
+        // (nothing to scroll that wasn't there without it; a press on a bulb, the sign or the tiles lands there, never on the rain)
+        const m = await q.evaluate(() => {
+          const s = document.querySelector(".rain"); if (!s) return null;
+          const a = document.documentElement.scrollHeight, w = document.documentElement.scrollWidth; s.style.display = "none"; const b = document.documentElement.scrollHeight, v = document.documentElement.scrollWidth; s.style.display = "";
+          const bulb = LightsOut.cellRect(Math.floor(LightsOut.size() * LightsOut.size() / 2)), h1 = document.querySelector(".sign h1").getBoundingClientRect();
+          const at = (x, y) => document.elementFromPoint(x, y);
+          const onBulb = !!(at(bulb.left + bulb.width / 2, bulb.top + bulb.height / 2) || {}).closest && at(bulb.left + bulb.width / 2, bulb.top + bulb.height / 2).closest(".bulb");
+          const onSign = !!at(h1.left + h1.width / 2, h1.top + h1.height / 2).closest(".sign");
+          const tiles = at(4, innerHeight - 4);
+          return { noScroll: a === b && w === v, onBulb: !!onBulb, onSign, through: !tiles || !s.contains(tiles) };
+        });
+        seen[off ? "off" : "on"] = Object.assign(r, m, { errs: q.errs.length });
+        await q.close();
+      }
+      const ok = (r) => !r.missing && r.fixed === "fixed" && r.z === "-1" && r.events === "none" && r.masked && r.layers === 2 && r.painted === 2 && r.o === 1 &&
+        r.noScroll === true && r.onBulb && r.onSign && r.through && r.errs === 0;
+      check("lights-out, " + label + ": rain (two painted layers, lit most round the sign) falls over the tiles under the sign and the board, taking no clicks, adding no scroll, with Visual FX on and off",
+        ok(seen.on) && ok(seen.off), seen);
+      await c.close();
+    }
+    const sc = await lib.newContext(browser);
+    let q = await lib.open(sc, base, "games/lights-out/", fxAt(false));
+    const onMenu = await moves(q);
+    await q.evaluate(() => LightsOut.start("zen")); await q.waitForTimeout(150);
+    const inPlay = await moves(q);
+    await q.keyboard.press("p");
+    await q.waitForFunction(() => document.body.classList.contains("lo-held"), null, { timeout: 5000 }).catch(() => {});
+    const held = await still(q), raysHeld = await rays(q);
+    const pausedNow = await q.evaluate(() => { const g = document.querySelector(".gs-pause:not(.gs-dialog)"); return !!g && !g.hidden; });
+    await q.keyboard.press("p");
+    await q.waitForFunction(() => !document.body.classList.contains("lo-held"), null, { timeout: 5000 }).catch(() => {});
+    const again = await moves(q), raysAgain = await rays(q);
+    // (and leaving a paused sign by the card's Menu lets it fall on the menu)
+    await q.keyboard.press("p");
+    await q.waitForFunction(() => document.body.classList.contains("lo-held"), null, { timeout: 5000 }).catch(() => {});
+    await q.evaluate(() => { const b = [...document.querySelectorAll(".gs-pause button")].find((x) => /menu/i.test(x.textContent)); if (b) b.click(); });
+    await q.waitForTimeout(200);
+    await q.evaluate(() => { const b = [...document.querySelectorAll(".gs-dialog button")].find((x) => /^\s*Quit/.test(x.textContent)); if (b) b.click(); });
+    await q.waitForFunction(() => LightsOut.state() === "menu" && !document.body.classList.contains("lo-held"), null, { timeout: 5000 }).catch(() => {});
+    const menuAfter = await moves(q);
+    check("lights-out, Visual FX on: the rain falls past the marquee, on the menu and in play; a paused sign holds it (and the rays) where it is, and it falls again on resume and after the pause card's Menu",
+      onMenu.moved && inPlay.moved && pausedNow && held.still && raysHeld === "paused" && again.moved && raysAgain === "running" && menuAfter.moved,
+      { onMenu, inPlay, pausedNow, held, raysHeld, again, raysAgain, menuAfter });
+    // FX turned off on the way: judged by the rain's own clock, read in the
+    // same moment the switch is pressed (a busy machine may let it fall on a
+    // little before the pause lands, but never back)
+    const before = await q.evaluate(() => { const a = document.querySelector(".rain i").getAnimations()[0]; const t = a ? a.currentTime : null; document.querySelector(".rm-toggle").click(); return t; });
+    const stopped = await still(q);
+    await q.evaluate(() => document.querySelector(".rm-toggle").click());
+    const on = await moves(q);
+    check("lights-out, Visual FX turned off on the way: the rain stops where it is, no jump; on again it falls on",
+      before > 300 && stopped.b.t >= before && stopped.b.t < before + 3000 && stopped.still && on.moved, { before, stopped, on });
+    check("lights-out (rain): no page errors", q.errs.length === 0, q.errs);
+    await q.close();
+    q = await lib.open(sc, base, "games/lights-out/", fxAt(true));
+    const off = await still(q);
+    // (the last bulb out takes the rain's light down with the rest of the front)
+    await q.evaluate(() => { LightsOut.start("zen"); LightsOut.solution().forEach((i) => LightsOut.press(i)); });
+    await q.waitForFunction(() => document.getElementById("front").classList.contains("dark"), null, { timeout: 5000 }).catch(() => {});
+    const dark = await q.evaluate(() => ({ dark: document.getElementById("front").classList.contains("dark"), o: +getComputedStyle(document.querySelector(".rain")).opacity }));
+    check("lights-out, Visual FX off: the rain hangs still where it starts; the last bulb out dims it", off.still && off.b.t === 0 && dark.dark && dark.o < 0.6, { off, dark });
+    await q.close();
+    await sc.close();
   }
 };

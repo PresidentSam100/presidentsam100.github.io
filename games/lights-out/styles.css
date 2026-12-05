@@ -80,19 +80,49 @@ body {
    searchlights. Set up the first time the front moves (Visual FX on, at load
    or later: game.js marks the page lo-moved), and running only while FX is
    on, so FX switched off stops the rays where they are, and on again they
-   carry on from there. A front that has never moved (FX off from the start)
+   carry on from there; a paused sign holds them too (body.lo-held, as it
+   holds the rain). A front that has never moved (FX off from the start)
    has no sweep set, so its fan stands straight. (!important, and more
    particular than motion-toggle.js's FX-off rule, which would end the sweep
    at once and snap it back.) The sweep starts and ends straight, so FX
    turned on never jumps it. */
 html.lo-moved #front::after { animation: lo-sweep 15s linear infinite paused !important; }
-html.lo-moved body.fxon #front::after { animation-play-state: running !important; }
+html.lo-moved body.fxon:not(.lo-held) #front::after { animation-play-state: running !important; }
 @keyframes lo-sweep {
   0%, 50% { transform: rotate(0deg); animation-timing-function: cubic-bezier(0.61, 1, 0.88, 1); }
   25% { transform: rotate(5deg); animation-timing-function: cubic-bezier(0.12, 0, 0.39, 0); }
   75% { transform: rotate(-5deg); animation-timing-function: cubic-bezier(0.12, 0, 0.39, 0); }
   100% { transform: rotate(0deg); }
 }
+
+/* Rain falls past the marquee, catching the bulbs' light: two layers of
+   streaks (game.js paints their tiles), far (fine, dim, slower) and near
+   (longer, brighter), slanting a little in the wind. Lit by the sign, it is
+   brightest round it and faint out in the night at the edges, and dimmer
+   still once the last bulb is out (#front.dark). Over the tiles and the
+   rays, under the sign, the board and the cards, taking no clicks. With
+   Visual FX on it falls, on the menu, in play and on the result card, held
+   while a sign is paused (body.lo-held, game.js); with FX off it hangs where
+   it is (as first painted, from the start). */
+.rain {
+  position: fixed; inset: 0; z-index: -1; pointer-events: none; overflow: hidden;
+  -webkit-mask-image: radial-gradient(ellipse 75% 65% at 50% 55%, #000 10%, rgba(0, 0, 0, 0.5) 60%, rgba(0, 0, 0, 0.22) 100%);
+  mask-image: radial-gradient(ellipse 75% 65% at 50% 55%, #000 10%, rgba(0, 0, 0, 0.5) 60%, rgba(0, 0, 0, 0.22) 100%);
+}
+#front.dark ~ .rain { opacity: 0.4; }
+body.fxon .rain { transition: opacity 0.5s ease; }
+/* (wider than the page and leaning, so the fall slants with the streaks and
+   never shows an edge; each layer a tile taller than the page) */
+.rain .sheet { position: absolute; left: -12%; right: -12%; top: 0; bottom: 0; transform: skewX(-7deg); }
+.rain i { position: absolute; left: 0; right: 0; bottom: 0; background-repeat: repeat; }
+/* (!important, and more particular than motion-toggle.js's FX-off rule,
+   which would end the fall at once and snap the rain back: here FX off
+   holds it where it is) */
+.rain i:nth-child(1) { top: -240px; background-size: 170px 240px; animation: lo-rain-far 1.5s linear infinite paused !important; }
+.rain i:nth-child(2) { top: -320px; background-size: 250px 320px; animation: lo-rain-near 1.05s linear infinite paused !important; }
+@keyframes lo-rain-far { to { transform: translateY(240px); } }
+@keyframes lo-rain-near { to { transform: translateY(320px); } }
+html.fx-on body:not(.lo-held) .rain i:nth-child(n) { animation-play-state: running !important; }
 
 #head { display: flex; flex-direction: column; align-items: center; }
 
