@@ -559,4 +559,105 @@ module.exports = async ({ browser, base, check, lib }) => {
     check("passport (" + SIZES.map((s) => s[0]).join(", ") + "): the menu card's cover starts below the corner buttons, and on a short phone Approach the desk and the line of bests are on the first screen",
       bad.length === 0, bad.length ? bad : seen);
   }
+
+  // ---- a ceiling fan over the counter: the shadows of its five blades lie
+  // on the desk under the booklet (never over the flag, the tags or the
+  // answer), some of them beside it from the first moment on a laptop,
+  // taking no clicks, adding no scroll, with Visual FX on and off. With FX
+  // on they turn; a pause holds them where they are, and they turn on after;
+  // turned off on the way they stop where they are (their own clock kept,
+  // never sent back); with FX off from the start they lie still.
+  {
+    const { devices } = require("@playwright/test");
+    const fxAt = (off) => ({ before: (pg) => pg.addInitScript((off) => { try { localStorage.setItem("reduceMotion:passport", off ? "1" : "0"); } catch (e) {} }, off) });
+    const look = (q) => q.evaluate(() => {
+      const s = document.querySelector(".fan"), i = s && s.querySelector("i");
+      if (!i) return { missing: true };
+      const cs = getComputedStyle(s), a = i.getAnimations()[0], m = new DOMMatrix(getComputedStyle(i).transform);
+      const deg = Math.atan2(m.b, m.a) * 180 / Math.PI;
+      const blades = [...i.querySelectorAll("b")].filter((b) => getComputedStyle(b).backgroundImage.startsWith("linear-gradient")).length;
+      const hub = getComputedStyle(i, "::before").backgroundImage.startsWith("radial-gradient");
+      // a point on a blade's middle line, in the window but off the booklet
+      // (and its cover's rings): the shadow shows on the desk
+      const bk = document.getElementById("booklet").getBoundingClientRect(), h = i.getBoundingClientRect(), u = Math.max(innerWidth, innerHeight) / 100;
+      let onDesk = 0, at = null;
+      for (let k = 0; k < 5; k++) {
+        const th = (deg + k * 72) * Math.PI / 180;
+        for (let r = 12 * u; r <= 40 * u; r += u) {
+          const x = h.left + r * Math.sin(th), y = h.top - r * Math.cos(th);
+          if (x > 0 && y > 0 && x < innerWidth && y < innerHeight && (x < bk.left - 10 || x > bk.right + 10 || y < bk.top - 10 || y > bk.bottom + 10)) { onDesk++; at = at || [Math.round(x), Math.round(y)]; break; }
+        }
+      }
+      return { fixed: cs.position, z: cs.zIndex, events: cs.pointerEvents, blades, hub, onDesk, at,
+        t: a ? a.currentTime : null, deg: +deg.toFixed(2), playing: a ? a.playState : null };
+    });
+    const moves = async (q) => {
+      const a = await look(q);
+      await q.waitForFunction((t) => { const i = document.querySelector(".fan i"), x = i && i.getAnimations()[0]; return !!x && x.currentTime > t + 400; }, a.t || 0, { timeout: 6000, polling: 100 }).catch(() => {});
+      const b = await look(q);
+      return { a: { t: a.t, deg: a.deg }, b: { t: b.t, deg: b.deg }, playing: b.playing, moved: !a.missing && b.t > a.t + 400 && b.deg !== a.deg && b.playing === "running" };
+    };
+    const still = async (q) => {
+      await q.waitForFunction(() => { const i = document.querySelector(".fan i"); return !!i && i.getAnimations().every((x) => x.playState !== "running" && !x.pending); }, null, { timeout: 5000 }).catch(() => {});
+      const a = await look(q); await q.waitForTimeout(700); const b = await look(q);
+      return { a: { t: a.t, deg: a.deg }, b: { t: b.t, deg: b.deg }, still: !a.missing && a.t === b.t && a.deg === b.deg && b.playing === "paused" };
+    };
+    for (const [label, opts, laptop] of [["1280x900", {}, true], ["1366x657", { viewport: { width: 1366, height: 657 } }, true], ["1280x600", { viewport: { width: 1280, height: 600 } }, true],
+      ["1707x890 at 1.5", { viewport: { width: 1707, height: 890 }, deviceScaleFactor: 1.5 }, true],
+      ["Pixel 7", devices["Pixel 7"]], ["phone 320x568", { viewport: { width: 320, height: 568 }, isMobile: true, hasTouch: true }], ["sideways 844x390", { viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true }]]) {
+      const c = await lib.newContext(browser, opts);
+      const seen = {};
+      for (const off of [false, true]) {
+        const q = await lib.open(c, base, "games/passport/", fxAt(off));
+        const r = await look(q);
+        const sh = await q.evaluate(() => { const s = document.querySelector(".fan"); if (!s) return null; const a = document.documentElement.scrollHeight, w = document.documentElement.scrollWidth; s.style.display = "none"; const b = document.documentElement.scrollHeight, v = document.documentElement.scrollWidth; s.style.display = ""; return a === b && w === v; });
+        seen[off ? "off" : "on"] = Object.assign(r, { noScroll: sh, errs: q.errs.length });
+        await q.close();
+      }
+      const ok = (r) => !r.missing && r.blades === 5 && r.hub && r.fixed === "fixed" && r.z === "-1" && r.events === "none" && (!laptop || r.onDesk >= 2) && r.noScroll === true && r.errs === 0;
+      check("passport, " + label + ": a ceiling fan's shadow (five blades and the hub) lies on the desk under the booklet" + (laptop ? ", blades showing beside it from the first moment" : "") + ", taking no clicks, adding no scroll, with Visual FX on and off",
+        ok(seen.on) && ok(seen.off), seen);
+      await c.close();
+    }
+    const sc = await lib.newContext(browser);
+    let q = await lib.open(sc, base, "games/passport/", fxAt(false));
+    const onMenu = await moves(q);
+    await q.keyboard.press("Enter");
+    await q.waitForFunction(() => Passport.state() === "ask", null, { timeout: 8000 }).catch(() => {});
+    const inRun = await moves(q);
+    await q.keyboard.press("p");
+    await q.waitForFunction(() => document.body.classList.contains("paused"), null, { timeout: 5000 }).catch(() => {});
+    const held = await still(q);
+    await q.keyboard.press("p");
+    await q.waitForFunction(() => !document.body.classList.contains("paused"), null, { timeout: 5000 }).catch(() => {});
+    const again = await moves(q);
+    check("passport, Visual FX on: the fan's shadow turns on the menu and in a run; a pause holds it where it is, and it turns on after",
+      onMenu.moved && inRun.moved && held.still && again.moved, { onMenu, inRun, held, again });
+    // FX turned off on the way: judged by the fan's own clock, read in the
+    // same moment the switch is pressed (a busy machine may let it turn on a
+    // little before the pause lands, but never back)
+    const before = await q.evaluate(() => { const i = document.querySelector(".fan i"), a = i && i.getAnimations()[0]; const t = a ? a.currentTime : null; document.querySelector(".rm-toggle").click(); return t; });
+    const stopped = await still(q);
+    await q.evaluate(() => document.querySelector(".rm-toggle").click());
+    const on = await moves(q);
+    check("passport, Visual FX turned off on the way: the fan's shadow stops where it is, no jump; on again it turns on",
+      before > 300 && stopped.b.t >= before && stopped.b.t < before + 3000 && stopped.still && on.moved, { before, stopped, on });
+    check("passport (fan): no page errors", q.errs.length === 0, q.errs);
+    await q.close();
+    q = await lib.open(sc, base, "games/passport/", fxAt(true));
+    const off = await still(q);
+    check("passport, Visual FX off: the fan's shadow lies still where it starts", off.still && off.b.t === 0, off);
+    // and it is drawn on the wood: in a run, a spot under a blade beside the
+    // booklet is darker with the fan there than without it
+    await q.keyboard.press("Enter");
+    await q.waitForFunction(() => Passport.state() === "ask", null, { timeout: 8000 }).catch(() => {});
+    const { at } = await look(q);
+    const clip = at && { x: Math.max(0, at[0] - 8), y: Math.max(0, at[1] - 8), width: 16, height: 16 };
+    const lit = clip && (await q.screenshot({ clip })).toString("base64");
+    await q.evaluate(() => { const s = document.querySelector(".fan"); if (s) s.style.display = "none"; });
+    const bare = clip && (await q.screenshot({ clip })).toString("base64");
+    check("passport, 1280x900: the fan's shadow is drawn on the desk beside the booklet (a spot under a blade is darker with it than without)", !!clip && lit !== bare, { at });
+    await q.close();
+    await sc.close();
+  }
 };

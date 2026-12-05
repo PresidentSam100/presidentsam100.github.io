@@ -30,6 +30,42 @@ body {
     var(--desk);
 }
 
+/* ---- the ceiling fan --------------------------------------------------------
+   A fan turns slowly over the counter, and the lamp above it throws the
+   shadows of its five paddle blades across the desk, from a hub behind the
+   booklet: the wood only (the layer lies under the page, so no shadow ever
+   crosses the flag, the tags or the typed answer). With Visual FX on they
+   sweep round, a turn in 72 s; held while a run is paused; with FX off they
+   lie still where they are (as they first fall, from the start). */
+/* (z -1: above the desk wood, drawn as the page's own backdrop, and under
+   everything on it, so body needs no isolation and the stamps' multiplied ink
+   blends as before) */
+.fan { position: fixed; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; }
+/* the turning part, at the hub: the hub's round shadow and the five blades */
+.fan i {
+  position: absolute; left: 50%; top: 42%; width: 0; height: 0;
+  /* (!important, and more particular than motion-toggle.js's FX-off rule,
+     which would end the turn at once and snap the blades back: here FX off
+     holds them where they are) */
+  animation: passport-fan 72s linear -9s infinite paused !important;
+}
+html.fx-on body:not(.paused) .fan i { animation-play-state: running !important; }
+@keyframes passport-fan { to { transform: rotate(360deg); } }
+.fan i::before { content: ""; position: absolute; left: -3.4vmax; top: -3.4vmax; width: 6.8vmax; height: 6.8vmax; border-radius: 50%; background: radial-gradient(closest-side, rgba(8, 5, 2, 0.46) 70%, rgba(8, 5, 2, 0)); }
+/* a blade: soft along its sides, rounded and fading at its tip and its root */
+.fan b {
+  position: absolute; left: -4.2vmax; bottom: 4.6vmax; width: 8.4vmax; height: 40vmax;
+  border-radius: 50% / 12%;
+  background: linear-gradient(90deg, rgba(8, 5, 2, 0), rgba(8, 5, 2, 0.42) 24%, rgba(8, 5, 2, 0.42) 76%, rgba(8, 5, 2, 0));
+  -webkit-mask-image: linear-gradient(0deg, transparent, #000 10%, #000 86%, transparent);
+  mask-image: linear-gradient(0deg, transparent, #000 10%, #000 86%, transparent);
+  transform-origin: 50% calc(100% + 4.6vmax);
+}
+.fan b:nth-child(2) { transform: rotate(72deg); }
+.fan b:nth-child(3) { transform: rotate(144deg); }
+.fan b:nth-child(4) { transform: rotate(216deg); }
+.fan b:nth-child(5) { transform: rotate(288deg); }
+
 .nav-back-games {
   position: fixed; top: 14px; left: 16px; z-index: 50;
   font: 700 14px/1 "Courier Prime", monospace;
