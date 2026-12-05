@@ -66,8 +66,39 @@ body {
    and mid-swing, so FX first turned on starts it from the flap as it hangs;
    till then the flap hangs level as it always has) */
 body.sb-swayed .awning-name { animation: sb-sway 7s ease-in-out -1.75s infinite paused !important; }
-html.fx-on .awning-name { animation-play-state: running !important; }
+html.fx-on body:not(.stall-held) .awning-name { animation-play-state: running !important; }
 @keyframes sb-sway { 0%, 100% { transform: rotate(-0.7deg); } 50% { transform: rotate(0.7deg); } }
+/* The breeze over the stall. The awning's canvas ripples: soft folds of
+   shade and light run along it (a fold every 240 px, along the whole awning
+   in 7 s), inside its scalloped edge. And from each spice's heap in its bowl
+   on the counter a pinch of dust drifts up and thins away (game.js, dusty:
+   three motes a bowl, each on its own path and pace), only just past the
+   bowl's own box. With Visual FX on they move, on the menu, in a blend and
+   on the end card; held while a blend is paused (body.stall-held, as the
+   name flap is); with FX off they hold still where they are. They take no
+   presses. (!important, and more particular than motion-toggle.js's FX-off
+   rule, which would end them at once: here FX off holds them where they
+   are.) */
+.awning i {
+  position: absolute; top: 0; bottom: 0; left: -240px; right: 0; display: block;
+  background: repeating-linear-gradient(90deg, rgba(60, 26, 0, 0) 0, rgba(60, 26, 0, 0.17) 70px, rgba(60, 26, 0, 0) 130px, rgba(255, 248, 228, 0.16) 185px, rgba(60, 26, 0, 0) 240px);
+  animation: sb-ripple 7s linear -2.3s infinite paused !important;
+}
+@keyframes sb-ripple { to { transform: translateX(240px); } }
+.spice .dust { position: absolute; left: 50%; top: 22%; width: 0; height: 0; pointer-events: none; --rise: 17px; }
+.spice .dust b {
+  position: absolute; left: var(--x0, 0px); top: 0; width: var(--ds, 3px); height: var(--ds, 3px); margin: calc(var(--ds, 3px) / -2); border-radius: 50%;
+  background: color-mix(in srgb, var(--spice) 70%, #fff6e2); opacity: 0;
+  animation: sb-dust var(--dd, 3.4s) ease-out var(--do, 0s) infinite paused !important;
+}
+@keyframes sb-dust {
+  0% { transform: translate(0, 0) scale(0.6); opacity: 0; }
+  18% { opacity: 0.85; }
+  100% { transform: translate(var(--dx, 0px), calc(var(--rise) * -1)) scale(1.15); opacity: 0; }
+}
+html.fx-on body:not(.stall-held) .awning i, html.fx-on body:not(.stall-held) .spice .dust b { animation-play-state: running !important; }
+/* (on a phone the spices stand closer: the dust rises less, still short of the spice above) */
+@media (max-width: 759px) { .spice .dust { --rise: 11px; } }
 /* (under a low sign the title and the tastes' count close up, so the tastes lose little height) */
 .sign-low .stall { gap: 3px; }
 .sign-low .title { font-size: 28px; line-height: 1; }

@@ -284,4 +284,127 @@ module.exports = async ({ browser, base, check, lib }) => {
       on.back.cur === "0,4" && on.back.ghost && on.back.ghostColor === "turmeric" && on.tapped.cur === "4" && on.tapped.ghost && on.tapped.ghostColor === "saffron" && on.tapped.slid >= 1 && on.cleared, on);
     check("spice-blend, Visual FX off: a spice taken back is simply gone, nothing slides", off.back.cur === "0,4" && !off.back.ghost && off.tapped.cur === "4" && !off.tapped.ghost && off.tapped.slid === 0 && off.cleared, off);
   }
+
+  // ---- the breeze over the stall: the awning's canvas ripples (folds of
+  // shade running along it, inside its scalloped edge) and a pinch of dust
+  // drifts up off each spice's heap on the counter (three motes a bowl, none
+  // on the tastes), all of it taking no clicks and adding no scroll, with
+  // Visual FX on and off; every mote's whole path keeps over its own spice's
+  // box, short of the spice above. With FX on it all moves, on the menu, in a
+  // blend and on the end card; a paused blend holds it (the name flap too)
+  // and it moves again after; turned off on the way it stops where it is
+  // (each one's own clock kept, never sent back); with FX off from the start
+  // it holds still, some motes risen and showing, some faded.
+  {
+    const { devices } = require("@playwright/test");
+    const fxAt = (off) => ({ before: (pg) => pg.addInitScript((off) => { try { localStorage.setItem("reduceMotion:spice-blend", off ? "1" : "0"); } catch (e) {} }, off) });
+    const parts = () => [document.querySelector(".awning i"), ...document.querySelectorAll("#palette .dust b")].filter(Boolean);
+    const look = (q) => q.evaluate((parts) => {
+      const all = new Function("return " + parts)()();
+      const r = document.querySelector(".awning i"), motes = [...document.querySelectorAll("#palette .dust b")];
+      const st = (e) => { const a = e.getAnimations()[0]; return { t: a ? a.currentTime : null, run: !!a && a.playState === "running", tr: getComputedStyle(e).transform, o: +(+getComputedStyle(e).opacity).toFixed(3) }; };
+      return {
+        ripple: !!r && r.parentElement.classList.contains("awning") && getComputedStyle(r).backgroundImage.startsWith("repeating-linear-gradient(") && getComputedStyle(r).pointerEvents === "none",
+        spices: document.querySelectorAll("#palette .spice").length, motes: motes.length, rowsDust: document.querySelectorAll("#rows .dust, #over .dust").length,
+        quiet: motes.every((m) => getComputedStyle(m).pointerEvents === "none" && m.closest("[aria-hidden=true]")),
+        all: all.map(st)
+      };
+    }, parts.toString());
+    const scrolls = (q) => q.evaluate(() => {
+      const sizes = () => [document.documentElement, ...document.querySelectorAll(".panel")].map((e) => e.scrollWidth + "x" + e.scrollHeight).join();
+      const hide = [document.querySelector(".awning i"), ...document.querySelectorAll(".dust")].filter(Boolean);
+      const a = sizes(); hide.forEach((e) => (e.style.display = "none")); const b = sizes(); hide.forEach((e) => (e.style.display = ""));
+      return a === b;
+    });
+    // every mote's whole path, each a moment at a time: over its own spice's
+    // box, never over another spice (the one above it in the palette)
+    const paths = (q) => q.evaluate(() => {
+      const motes = [...document.querySelectorAll("#palette .dust b")], spices = [...document.querySelectorAll("#palette .spice")].map((s) => s.getBoundingClientRect());
+      const bad = [];
+      for (let t = 0; t <= 4600; t += 115) for (const m of motes) {
+        const a = m.getAnimations()[0]; if (!a) { bad.push("no motion"); continue; }
+        a.currentTime = t;
+        if (+getComputedStyle(m).opacity < 0.05) continue;
+        const b = m.getBoundingClientRect(), own = m.closest(".spice").getBoundingClientRect();
+        const cx = (b.left + b.right) / 2;
+        if (cx < own.left || cx > own.right) bad.push("off its spice at " + t);
+        if (spices.some((s) => s !== own && s.left < b.right && b.left < s.right && s.top < b.bottom && b.top < s.bottom && s.bottom <= own.top + 1)) bad.push("over the spice above at " + t);
+      }
+      return bad.slice(0, 6);
+    });
+    const advanced = (a, b, n) => b.all.length === a.all.length && b.all.every((x, k) => x.t > a.all[k].t + n);
+    const moves = async (q) => {
+      const a = await look(q);
+      await q.waitForFunction(({ parts, t }) => { const all = new Function("return " + parts)()(); return all.length === t.length && all.every((e, k) => { const x = e.getAnimations()[0]; return !!x && x.currentTime > t[k] + 600; }); }, { parts: parts.toString(), t: a.all.map((x) => x.t || 0) }, { timeout: 8000, polling: 100 }).catch(() => {});
+      const b = await look(q);
+      const changed = b.all.filter((x, k) => x.tr !== a.all[k].tr || x.o !== a.all[k].o).length;
+      return { n: a.all.length, changed, ripple: [a.all[0] && a.all[0].tr.slice(7, 40), b.all[0] && b.all[0].tr.slice(7, 40)],
+        moved: a.all.length > 1 && advanced(a, b, 600) && b.all[0].tr !== a.all[0].tr && changed >= b.all.length * 0.8 && b.all.every((x) => x.run) };
+    };
+    const still = async (q) => {
+      await q.waitForFunction((parts) => new Function("return " + parts)()().every((e) => e.getAnimations().every((x) => x.playState !== "running" && !x.pending)), parts.toString(), { timeout: 5000 }).catch(() => {});
+      const a = await look(q); await q.waitForTimeout(700); const b = await look(q);
+      const flap = await q.evaluate(() => document.getElementById("awning-name").getAnimations().map((x) => x.playState).join());
+      return { n: b.all.length, flap, o: b.all.slice(1).map((x) => x.o), t: b.all.map((x) => x.t),
+        still: b.all.length > 1 && JSON.stringify(a.all) === JSON.stringify(b.all) && b.all.every((x) => !x.run) && !/running/.test(flap) };
+    };
+    const touch = (w, h) => ({ viewport: { width: w, height: h }, isMobile: true, hasTouch: true });
+    for (const [label, opts] of [["1280x900", {}], ["1366x657", { viewport: { width: 1366, height: 657 } }], ["1280x600", { viewport: { width: 1280, height: 600 } }],
+      ["1707x890 at 1.5", { viewport: { width: 1707, height: 890 }, deviceScaleFactor: 1.5 }], ["Pixel 7", devices["Pixel 7"]], ["320x568", touch(320, 568)], ["sideways 844x390", touch(844, 390)]]) {
+      const c = await lib.newContext(browser, opts);
+      const seen = {};
+      for (const off of [false, true]) {
+        const q = await lib.open(c, base, "games/spice-blend/", fxAt(off));
+        const menu = Object.assign(await look(q), { noScroll: await scrolls(q) });
+        const blends = {};
+        for (const m of ["stall", "bazaar"]) {
+          await q.evaluate((m) => SpiceBlend.start(m), m); await q.waitForTimeout(200);
+          blends[m] = Object.assign(await look(q), { noScroll: await scrolls(q) });
+          if (off) blends[m].paths = await paths(q);
+        }
+        for (const r of [menu, blends.stall, blends.bazaar]) delete r.all;
+        seen[off ? "off" : "on"] = { menu, stall: blends.stall, bazaar: blends.bazaar, errs: q.errs.length };
+        await q.close();
+      }
+      const ok = (r, n) => r.ripple && r.spices === n && r.motes === n * 3 && r.rowsDust === 0 && r.quiet && r.noScroll === true && (!r.paths || r.paths.length === 0);
+      check("spice-blend, " + label + ": the awning's ripple and the spices' dust (three motes a spice, none on the tastes) take no clicks and add no scroll, on the menu and in both blends, with Visual FX on and off; every mote's path keeps over its own spice, short of the one above",
+        ["on", "off"].every((k) => ok(seen[k].menu, 6) && ok(seen[k].stall, 6) && ok(seen[k].bazaar, 8) && seen[k].errs === 0), seen);
+      await c.close();
+    }
+    const sc = await lib.newContext(browser);
+    let q = await lib.open(sc, base, "games/spice-blend/", fxAt(false));
+    const onMenu = await moves(q);
+    await q.evaluate(() => SpiceBlend.start("stall")); await q.waitForTimeout(200);
+    const inBlend = await moves(q);
+    await q.keyboard.press("p");
+    await q.waitForFunction(() => document.body.classList.contains("stall-held"), null, { timeout: 5000 }).catch(() => {});
+    const held = await still(q);
+    await q.keyboard.press("p");
+    await q.waitForFunction(() => !document.body.classList.contains("stall-held"), null, { timeout: 5000 }).catch(() => {});
+    const again = await moves(q);
+    check("spice-blend, Visual FX on: the awning ripples and the spice dust drifts up, on the menu and in a blend; a paused blend holds them (and the name flap) where they are, and they move again after",
+      onMenu.moved && inBlend.moved && held.still && again.moved, { onMenu, inBlend, held, again });
+    // FX turned off on the way: judged by each one's own clock, read in the
+    // same moment the switch is pressed (a busy machine may let it move on a
+    // little before the pause lands, but never back)
+    const before = await q.evaluate((parts) => { const t = new Function("return " + parts)()().map((e) => e.getAnimations()[0].currentTime); document.querySelector(".rm-toggle").click(); return t; }, parts.toString());
+    const stopped = await still(q);
+    await q.evaluate(() => document.querySelector(".rm-toggle").click());
+    const on = await moves(q);
+    check("spice-blend, Visual FX turned off on the way: the awning's ripple and the dust stop where they are, no jump; on again they move on",
+      before.length > 1 && before.every((t, k) => t > 300 && stopped.t[k] >= t && stopped.t[k] < t + 3000) && stopped.still && on.moved, { before: before.slice(0, 4), stopped, on });
+    await q.evaluate(() => { SpiceBlend.setBlend([0, 1, 2, 3]); [0, 1, 2, 3].forEach((i) => SpiceBlend.add(i)); SpiceBlend.taste(); });
+    await q.waitForFunction(() => !document.getElementById("over").hidden, null, { timeout: 8000 }).catch(() => {});
+    const atEnd = await moves(q);
+    check("spice-blend, Visual FX on: on the end card the awning ripples and the dust drifts on", atEnd.moved, atEnd);
+    check("spice-blend (breeze): no page errors", q.errs.length === 0, q.errs);
+    await q.close();
+    q = await lib.open(sc, base, "games/spice-blend/", fxAt(true));
+    await q.evaluate(() => SpiceBlend.start("stall")); await q.waitForTimeout(200);
+    const off = await still(q);
+    check("spice-blend, Visual FX off: the awning and the dust hold still where they start, some motes risen and showing, some faded",
+      off.still && off.t.every((t) => t === 0) && off.o.filter((o) => o >= 0.3).length >= 4 && off.o.some((o) => o < 0.3), off);
+    await q.close();
+    await sc.close();
+  }
 };

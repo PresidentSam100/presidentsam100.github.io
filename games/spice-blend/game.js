@@ -92,6 +92,24 @@
     if (spice != null) { b.style.setProperty("--spice", SPICES[spice].col); b.setAttribute("aria-label", SPICES[spice].name); b.title = SPICES[spice].name; }
     return b;
   }
+  // A pinch of dust drifting up off a spice's heap in its bowl on the
+  // stall (the spices to pick from, not the tastes): three motes a bowl, in the
+  // spice's own colour, each on its own path and pace (styles.css, .dust)
+  function dusty(b, i) {
+    var d = document.createElement("span");
+    d.className = "dust"; d.setAttribute("aria-hidden", "true");
+    for (var k = 0; k < 3; k++) {
+      var m = document.createElement("b"), r = (i * 7 + k * 3 + 1) % 10 / 10, side = k % 2 ? 1 : -1;
+      m.style.setProperty("--x0", (side * (1 + r * 6)).toFixed(1) + "px");
+      m.style.setProperty("--dx", (-side * (1 + r * 4)).toFixed(1) + "px");
+      m.style.setProperty("--ds", (2.5 + ((i + k) % 3) * 0.5).toFixed(1) + "px");
+      m.style.setProperty("--dd", (3 + ((i * 5 + k * 4) % 7) * 0.22).toFixed(2) + "s");
+      m.style.setProperty("--do", (-((i * 1.3 + k * 1.1) % 3)).toFixed(2) + "s");
+      d.appendChild(m);
+    }
+    b.appendChild(d);
+    return b;
+  }
   function weights(sc, animate) {
     var w = document.createElement("span");
     w.className = "weights";
@@ -215,7 +233,7 @@
       var b = document.createElement("button");
       b.type = "button"; b.className = "spice";
       b.innerHTML = "";
-      b.appendChild(bowl(i));
+      b.appendChild(dusty(bowl(i), i));
       var l = document.createElement("small"); l.textContent = SPICES[i].name; b.appendChild(l);
       b.addEventListener("click", (function (i) { return function () { add(i); }; })(i));
       b.addEventListener("mousedown", function (e) { e.preventDefault(); });
@@ -301,7 +319,9 @@
     canPause: function () { return state === "play"; },
     restart: function () { startRun(mode); },
     menu: toMenu,
-    auto: false
+    auto: false,
+    // (the awning, its name flap and the spice dust hold still too, styles.css)
+    onChange: function (on) { document.body.classList.toggle("stall-held", on); }
   }) : { isPaused: function () { return false; } };
   if (window.GameShell && GameShell.guardLeave) GameShell.guardLeave({
     active: function () { return state === "play" && rows.length > 0; },
