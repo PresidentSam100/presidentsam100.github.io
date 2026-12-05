@@ -559,4 +559,103 @@ module.exports = async ({ browser, base, check, lib }) => {
   }
 
   await ctx.close();
+
+  await bigTop({ browser, base, check, lib });
 };
+
+// ---- the big top in the wind: the tent's valance along the top, a scallop
+// to every 56 px across the window, and soft folds of light and shade over
+// the canvas stripes, behind everything, taking no clicks, adding no scroll,
+// there (and showing) with Visual FX on and off, at every size. With FX on
+// the scallops swing in a wave along the row and the folds drift; a paused
+// game holds them where they are and they move again after; turned off on
+// the way they stop where they are (their own clocks kept, never sent back);
+// with FX off from the start the valance hangs straight, as it always has,
+// and the folds lie still.
+async function bigTop({ browser, base, check, lib }) {
+  const { devices } = require("@playwright/test");
+  const fxAt = (off) => ({ before: (pg) => pg.addInitScript((off) => { try { localStorage.setItem("reduceMotion:metazac", off ? "1" : "0"); } catch (e) {} }, off) });
+  const look = (q) => q.evaluate(() => {
+    const v = document.getElementById("valance"), f = document.querySelector(".billow");
+    if (!v || !f || !v.children.length) return { missing: true };
+    const S = [...v.children], A = S.concat(f).map((e) => e.getAnimations()[0]).filter(Boolean), cv = getComputedStyle(v), cf = getComputedStyle(f);
+    const row = S.map((e) => e.getBoundingClientRect());
+    return {
+      scallops: S.length, painted: S.filter((e) => getComputedStyle(e).backgroundImage.startsWith("radial-gradient(")).length,
+      across: row.every((r, k) => Math.abs(r.width - 56) < 0.5 || getComputedStyle(S[k]).transform !== "none") && S.length >= Math.ceil(document.documentElement.clientWidth / 56),
+      fixed: [cv.position, cf.position], z: [cv.zIndex, cf.zIndex], events: [cv.pointerEvents, cf.pointerEvents],
+      t: S[0].getAnimations()[0] ? S[0].getAnimations()[0].currentTime : null, ft: f.getAnimations()[0] ? f.getAnimations()[0].currentTime : null,
+      poses: S.slice(0, 16).map((e) => getComputedStyle(e).transform), fold: cf.transform, straight: S.every((e) => ["none", "matrix(1, 0, 0, 1, 0, 0)"].includes(getComputedStyle(e).transform)),
+      anims: A.length, playing: A.filter((x) => x.playState === "running").length, held: document.documentElement.classList.contains("mz-paused")
+    };
+  });
+  const changed = (a, b) => a.poses.filter((x, k) => x !== b.poses[k]).length;
+  const moves = async (q) => {
+    const a = await look(q);
+    await q.waitForFunction((t) => { const i = document.querySelector("#valance i"), x = i && i.getAnimations()[0]; return !!x && x.currentTime > t + 400; }, a.t || 0, { timeout: 6000, polling: 100 }).catch(() => {});
+    const b = await look(q);
+    return { a: [a.t, a.fold], b: [b.t, b.fold], changed: a.missing ? 0 : changed(a, b), playing: b.playing, anims: b.anims,
+      moved: !a.missing && b.t > a.t + 400 && changed(a, b) > 0 && b.fold !== a.fold && b.playing === b.anims };
+  };
+  const still = async (q) => {
+    await q.waitForFunction(() => [...document.querySelectorAll("#valance i, .billow")].every((e) => e.getAnimations().every((x) => x.playState !== "running" && !x.pending)), null, { timeout: 5000 }).catch(() => {});
+    const a = await look(q); await q.waitForTimeout(700); const b = await look(q);
+    return { a: [a.t, a.ft], b: [b.t, b.ft], straight: b.straight, changed: a.missing ? -1 : changed(a, b),
+      still: !a.missing && a.t === b.t && a.ft === b.ft && a.fold === b.fold && changed(a, b) === 0 && b.playing === 0 && b.anims === b.scallops + 1 };
+  };
+  for (const [label, opts] of [["1280x900", {}], ["1366x657", { viewport: { width: 1366, height: 657 } }], ["1280x600", { viewport: { width: 1280, height: 600 } }],
+    ["1707x890 at 1.5x", { viewport: { width: 1707, height: 890 }, deviceScaleFactor: 1.5 }], ["Pixel 7", devices["Pixel 7"]],
+    ["phone 320x568", { viewport: { width: 320, height: 568 }, isMobile: true, hasTouch: true }], ["sideways 844x390", { viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true }]]) {
+    const c = await lib.newContext(browser, opts);
+    const seen = {};
+    for (const off of [false, true]) {
+      const q = await lib.open(c, base, "games/metazac/", fxAt(off));
+      const r = await look(q);
+      const sh = await q.evaluate(() => { const v = document.getElementById("valance"), f = document.querySelector(".billow"); if (!v || !f) return null; const a = document.documentElement.scrollHeight, w = document.documentElement.scrollWidth; v.style.display = f.style.display = "none"; const b = document.documentElement.scrollHeight, x = document.documentElement.scrollWidth; v.style.display = f.style.display = ""; return a === b && w === x; });
+      // (the folds show: the page with them differs from the page without; FX off, so nothing else moves)
+      let shows = null;
+      if (off && !r.missing) {
+        const a = await q.screenshot();
+        await q.evaluate(() => { document.querySelector(".billow").style.visibility = "hidden"; });
+        const b = await q.screenshot();
+        await q.evaluate(() => { document.querySelector(".billow").style.visibility = ""; });
+        shows = !a.equals(b);
+      }
+      seen[off ? "off" : "on"] = { scallops: r.scallops, painted: r.painted, across: r.across, fixed: r.fixed, z: r.z, events: r.events, straight: r.straight, noScroll: sh, shows, errs: q.errs.length };
+      await q.close();
+    }
+    const ok = (r) => r.scallops > 0 && r.painted === r.scallops && r.across && String(r.fixed) === "fixed,fixed" && String(r.z) === "-1,-1" && String(r.events) === "none,none" && r.noScroll === true && r.errs === 0;
+    check("metazac, " + label + ": the valance's scallops run the window's width and the folds lie over the stripes, behind everything, taking no clicks, adding no scroll, with Visual FX on and off (with it off the valance hangs straight)",
+      ok(seen.on) && ok(seen.off) && seen.off.straight === true && seen.off.shows === true, seen);
+    await c.close();
+  }
+  const sc = await lib.newContext(browser);
+  let q = await lib.open(sc, base, "games/metazac/", fxAt(false));
+  const onMenu = await moves(q);
+  await q.click("#start-btn");
+  await q.waitForTimeout(300);
+  await q.keyboard.press("p");
+  await q.waitForFunction(() => document.documentElement.classList.contains("mz-paused"), null, { timeout: 5000 }).catch(() => {});
+  const held = await still(q);
+  await q.keyboard.press("p");
+  await q.waitForFunction(() => !document.documentElement.classList.contains("mz-paused"), null, { timeout: 5000 }).catch(() => {});
+  const again = await moves(q);
+  check("metazac, Visual FX on: the valance flutters in a wave and the folds drift across the stripes; a paused game holds them where they are, and they move again after",
+    onMenu.moved && held.still && again.moved, { onMenu, held, again });
+  // FX turned off on the way: judged by the scallops' own clock, read in the
+  // same moment the switch is pressed (a busy machine may let them swing on
+  // a little before the pause lands, but never back)
+  const before = await q.evaluate(() => { const i = document.querySelector("#valance i"), a = i && i.getAnimations()[0]; const t = a ? a.currentTime : null; document.querySelector(".rm-toggle").click(); return t; });
+  const stopped = await still(q);
+  await q.evaluate(() => document.querySelector(".rm-toggle").click());
+  const on = await moves(q);
+  check("metazac, Visual FX turned off on the way: the valance and the folds stop where they are, no jump; on again they move on",
+    before > 300 && stopped.b[0] >= before && stopped.b[0] < before + 3000 && stopped.still && on.moved, { before, stopped, on });
+  check("metazac (big top): no page errors", q.errs.length === 0, q.errs);
+  await q.close();
+  q = await lib.open(sc, base, "games/metazac/", fxAt(true));
+  const off = await still(q);
+  check("metazac, Visual FX off: the valance hangs straight and the folds lie still", off.still && off.straight && off.b[0] === 0 && off.b[1] === 0, off);
+  await q.close();
+  await sc.close();
+}

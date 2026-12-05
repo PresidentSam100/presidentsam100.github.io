@@ -39,9 +39,16 @@
       background-attachment: fixed;
       background-color: var(--red);
     }
-    /* the tent's scalloped valance along the top */
-    body::before {
-      content: "";
+    /* The big top in the wind. The tent's scalloped valance runs along the
+       top, a scallop to every 56 px (game.js hangs them, as many as the
+       window is wide), and soft folds of light and shade lie across the
+       canvas stripes below it. With Visual FX on the wind gets up: a slow
+       wave runs along the valance, each scallop swinging a little from its
+       hem in turn, and the folds drift across the stripes as the canvas
+       ripples. Held while a game is paused (html.mz-paused); with FX off the
+       valance hangs straight and the folds lie still where they are. Behind
+       everything, taking no clicks. */
+    .valance {
       position: fixed;
       left: 0;
       right: 0;
@@ -49,9 +56,46 @@
       height: 30px;
       z-index: -1;
       pointer-events: none;
-      background: radial-gradient(circle at 28px 0, var(--gold) 0 24px, #b8860b 24px 27px, transparent 28px) 0 0 / 56px 30px repeat-x;
+      overflow: hidden;
       filter: drop-shadow(0 3px 2px rgba(0, 0, 0, 0.3));
     }
+    .valance i {
+      position: absolute;
+      top: 0;
+      width: 56px;
+      height: 30px;
+      background: radial-gradient(circle at 28px 0, var(--gold) 0 24px, #b8860b 24px 27px, transparent 28px);
+      transform-origin: 28px 0;
+      /* (each in turn along the row, --k its place: game.js; !important, and
+         more particular than motion-toggle.js's FX-off rule, which would end
+         the swing at once and snap it back: here FX off holds it where it
+         is. At rest before its turn comes, so the valance first hangs as it
+         always has) */
+      animation: mz-flutter 2.8s ease-in-out calc(var(--k, 0) * 0.16s) infinite paused !important;
+    }
+    @keyframes mz-flutter {
+      0%, 100% { transform: none; }
+      30% { transform: rotate(4deg) scaleY(1.04); }
+      70% { transform: rotate(-3deg) scaleY(0.97); }
+    }
+    /* the folds: soft bands of shade and light, leaning a little, that
+       drift across the stripes a fold's width (360 px along their slant)
+       every 24 s, so the round starts again unseen */
+    .billow {
+      position: fixed;
+      top: 0;
+      bottom: 0;
+      left: -400px;
+      right: 0;
+      z-index: -1;
+      pointer-events: none;
+      background: repeating-linear-gradient(100deg, rgba(60, 14, 6, 0) 0, rgba(60, 14, 6, 0.13) 90px, rgba(60, 14, 6, 0) 180px,
+        rgba(255, 246, 228, 0.1) 270px, rgba(60, 14, 6, 0) 360px);
+      animation: mz-billow 24s linear infinite paused !important;
+    }
+    /* (360 px along the slant is 365.55 px across) */
+    @keyframes mz-billow { to { transform: translateX(365.55px); } }
+    html.fx-on:not(.mz-paused) .valance i, html.fx-on:not(.mz-paused) .billow { animation-play-state: running !important; }
     .wrap {
       min-height: 100vh;
       display: flex;

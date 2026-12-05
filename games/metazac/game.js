@@ -1077,6 +1077,23 @@
       })
     : { isPaused: function () { return false; } };
 
+  // The tent's valance along the top: a scallop to every 56 px, as many as
+  // the window is wide (more if it widens), each with its place in the row,
+  // so the wind's wave runs along it one scallop after another (styles.css)
+  var valance = document.getElementById("valance");
+  function hangValance() {
+    if (!valance) return;
+    var want = Math.ceil(document.documentElement.clientWidth / 56) + 1;
+    for (var k = valance.children.length; k < want; k++) {
+      var sc = document.createElement("i");
+      sc.style.left = k * 56 + "px";
+      sc.style.setProperty("--k", k);
+      valance.appendChild(sc);
+    }
+  }
+  hangValance();
+  window.addEventListener("resize", hangValance);
+
   // The pennant's ripple (styles.css) is set up once Visual FX has been on
   // (mz-rippled, kept): FX turned off after that holds the flag where it is
   // in its ripple, and on again it carries on. A page opened with FX off has
