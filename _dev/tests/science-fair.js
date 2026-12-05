@@ -382,4 +382,135 @@ module.exports = async ({ browser, base, check, lib }) => {
     check("science-fair: the report card's grade stamp and an A+'s star are on none of its words (title, round, notes), and the title is in the middle of the sheet (within 2px), every title and grade, on laptops (1366x657, 1280x900) and phones (430 to 320 px)",
       Object.keys(bad).length === 0, bad);
   }
+
+  // ---- the desk fan's breeze: the free corners of the papers on the board
+  // (the score card's foot, the banner's, the taped sheets') curl up a
+  // little, in the paper's bare margin, clear of its writing and buttons,
+  // taking no clicks, adding no scroll to the page or the sheets' panels, on
+  // the menu, in play and on the report card, with Visual FX on and off.
+  // With FX on they flutter; a paused run holds them where they are and they
+  // flutter again after; turned off on the way they stop where they are
+  // (each one's own clock kept, never sent back); with FX off from the start
+  // they lie still, some lifted more, some less.
+  {
+    const { devices } = require("@playwright/test");
+    const fxAt = (off) => ({ before: (pg) => pg.addInitScript((off) => {
+      try {
+        localStorage.setItem("reduceMotion:science-fair", off ? "1" : "0");
+        // (the menu at its fullest: a best in every mode)
+        localStorage.setItem("scifair_best_classic", "28"); localStorage.setItem("scifair_best_grand", "24"); localStorage.setItem("scifair_best_quiz", "18");
+      } catch (e) {}
+    }, off) });
+    const toOver = async (q) => {
+      await q.evaluate(() => { ScienceFair.fast(); ScienceFair.start("classic"); });
+      await q.waitForFunction(() => ScienceFair.state() === "input", null, { timeout: 8000 });
+      await q.evaluate(() => { const s = ScienceFair.seq(); ScienceFair.press((s[0] + 1) % 4); });
+      await q.waitForFunction(() => ScienceFair.state() === "over", null, { timeout: 8000 });
+    };
+    const look = (q) => q.evaluate(() => {
+      const all = [...document.querySelectorAll(".curl")], shown = all.filter((c) => c.getClientRects().length);
+      // (a text's or a button's box reaching into a corner's flap: the
+      // triangle in the corner's square, off the paper's fold)
+      const into = (c, r) => {
+        const b = c.getBoundingClientRect(), S = b.width;
+        if (!(r.left < b.right && b.left < r.right && r.top < b.bottom && b.top < r.bottom)) return false;
+        return c.classList.contains("r") ? (r.right - b.left) + (r.bottom - b.top) > S + 1 : (b.right - r.left) + (r.bottom - b.top) > S + 1;
+      };
+      const marks = (paper) => {
+        const out = [...paper.querySelectorAll("button")].filter((x) => x.getClientRects().length).map((x) => x.getBoundingClientRect());
+        const w = document.createTreeWalker(paper, NodeFilter.SHOW_TEXT);
+        for (let n = w.nextNode(); n; n = w.nextNode()) {
+          if (!n.textContent.trim()) continue;
+          const g = document.createRange(); g.selectNodeContents(n); out.push(...[...g.getClientRects()].filter((x) => x.width > 0));
+        }
+        return out;
+      };
+      return {
+        n: all.length, shown: shown.length,
+        painted: shown.filter((c) => getComputedStyle(c).clipPath.startsWith("polygon(") && c.firstElementChild && getComputedStyle(c.firstElementChild).backgroundImage.startsWith("linear-gradient(")).length,
+        quiet: all.every((c) => getComputedStyle(c).pointerEvents === "none" && c.getAttribute("aria-hidden") === "true"),
+        onWriting: shown.filter((c) => marks(c.parentElement).some((r) => into(c, r))).map((c) => (c.parentElement.id || c.parentElement.className) + " " + c.className),
+        t: shown.map((c) => { const a = c.firstElementChild.getAnimations()[0]; return a ? a.currentTime : null; }),
+        tr: shown.map((c) => getComputedStyle(c.firstElementChild).transform),
+        playing: shown.filter((c) => c.firstElementChild.getAnimations().some((a) => a.playState === "running")).length
+      };
+    });
+    // (the page and the sheets' panels scroll no further with the corners than without)
+    const scrolls = (q) => q.evaluate(() => {
+      const sizes = () => [document.documentElement, ...document.querySelectorAll(".panel")].map((e) => e.scrollWidth + "x" + e.scrollHeight).join();
+      const a = sizes(); document.querySelectorAll(".curl").forEach((c) => (c.style.display = "none"));
+      const b = sizes(); document.querySelectorAll(".curl").forEach((c) => (c.style.display = ""));
+      return a === b;
+    });
+    const moves = async (q) => {
+      const a = await look(q);
+      await q.waitForFunction((t) => { const c = [...document.querySelectorAll(".curl")].filter((x) => x.getClientRects().length); return c.length > 0 && c.every((x, k) => { const an = x.firstElementChild.getAnimations()[0]; return !!an && an.currentTime > (t[k] || 0) + 600; }); }, a.t, { timeout: 6000, polling: 100 }).catch(() => {});
+      const b = await look(q);
+      return { a: { t: a.t, tr: a.tr.map((x) => x.slice(9, 40)) }, b: { t: b.t, tr: b.tr.map((x) => x.slice(9, 40)) },
+        moved: a.shown > 0 && b.shown === a.shown && b.t.every((t, k) => t > a.t[k] + 600 && b.tr[k] !== a.tr[k]) && b.playing === b.shown };
+    };
+    const still = async (q) => {
+      await q.waitForFunction(() => [...document.querySelectorAll(".curl b")].every((b) => b.getAnimations().every((x) => x.playState !== "running" && !x.pending)), null, { timeout: 5000 }).catch(() => {});
+      const a = await look(q); await q.waitForTimeout(700); const b = await look(q);
+      return { a: { t: a.t }, b: { t: b.t, tr: b.tr.map((x) => x.slice(9, 40)) }, still: a.shown > 0 && JSON.stringify(a.t) === JSON.stringify(b.t) && JSON.stringify(a.tr) === JSON.stringify(b.tr) && b.playing === 0 };
+    };
+    const touch = (w, h) => ({ viewport: { width: w, height: h }, isMobile: true, hasTouch: true });
+    for (const [label, opts] of [["1280x900", {}], ["1366x657", { viewport: { width: 1366, height: 657 } }], ["1280x600", { viewport: { width: 1280, height: 600 } }],
+      ["1707x890 at 1.5", { viewport: { width: 1707, height: 890 }, deviceScaleFactor: 1.5 }], ["Pixel 7", devices["Pixel 7"]], ["320x568", touch(320, 568)], ["sideways 844x390", touch(844, 390)]]) {
+      const c = await lib.newContext(browser, opts);
+      const seen = {};
+      for (const off of [false, true]) {
+        const q = await lib.open(c, base, "games/science-fair/", fxAt(off));
+        const menu = Object.assign(await look(q), { noScroll: await scrolls(q) });
+        await q.evaluate(() => ScienceFair.start("classic")); await q.waitForTimeout(300);
+        const play = Object.assign(await look(q), { noScroll: await scrolls(q) });
+        await q.evaluate(() => ScienceFair.toMenu());
+        await toOver(q); await q.waitForTimeout(300);
+        const over = Object.assign(await look(q), { noScroll: await scrolls(q) });
+        for (const r of [menu, play, over]) { delete r.t; delete r.tr; }
+        seen[off ? "off" : "on"] = { menu, play, over, errs: q.errs.length };
+        await q.close();
+      }
+      // (shown: the menu's sheet and the banner; in play, the score card and the banner; the report card and the banner)
+      const ok = (s) => [s.menu, s.play, s.over].every((r) => r.n === 8 && r.shown === 4 && r.painted === 4 && r.quiet && r.onWriting.length === 0 && r.noScroll === true) && s.errs === 0;
+      check("science-fair, " + label + ": the papers' free corners (the sheets', the score card's, the banner's) curl up in their bare margins, clear of the writing and buttons, taking no clicks, adding no scroll, on the menu, in play and on the report card, with Visual FX on and off",
+        ok(seen.on) && ok(seen.off), seen);
+      await c.close();
+    }
+    const sc = await lib.newContext(browser);
+    let q = await lib.open(sc, base, "games/science-fair/", fxAt(false));
+    const onMenu = await moves(q);
+    await q.evaluate(() => ScienceFair.start("classic"));
+    await q.waitForTimeout(200);
+    const inPlay = await moves(q);
+    await q.keyboard.press("p");
+    await q.waitForFunction(() => document.body.classList.contains("breeze-held"), null, { timeout: 5000 }).catch(() => {});
+    const held = await still(q);
+    await q.keyboard.press("p");
+    await q.waitForFunction(() => !document.body.classList.contains("breeze-held"), null, { timeout: 5000 }).catch(() => {});
+    const again = await moves(q);
+    check("science-fair, Visual FX on: the papers' corners flutter in the fan's breeze on the menu and in play; a paused run holds them where they are, and they flutter again after",
+      onMenu.moved && inPlay.moved && held.still && again.moved, { onMenu, inPlay, held, again });
+    // FX turned off on the way: judged by each corner's own clock, read in the
+    // same moment the switch is pressed (a busy machine may let one flutter
+    // on a little before the pause lands, but never back)
+    const before = await q.evaluate(() => { const t = [...document.querySelectorAll(".curl b")].filter((b) => b.getClientRects().length).map((b) => b.getAnimations()[0].currentTime); document.querySelector(".rm-toggle").click(); return t; });
+    const stopped = await still(q);
+    await q.evaluate(() => document.querySelector(".rm-toggle").click());
+    const on = await moves(q);
+    check("science-fair, Visual FX turned off on the way: the papers' corners stop where they are, no jump; on again they flutter on",
+      before.length === 4 && before.every((t, k) => t > 300 && stopped.b.t[k] >= t && stopped.b.t[k] < t + 3000) && stopped.still && on.moved, { before, stopped, on });
+    await q.evaluate(() => ScienceFair.toMenu());
+    await toOver(q);
+    const atEnd = await moves(q);
+    check("science-fair, Visual FX on: on the report card the corners flutter on", atEnd.moved, atEnd);
+    check("science-fair (breeze): no page errors", q.errs.length === 0, q.errs);
+    await q.close();
+    q = await lib.open(sc, base, "games/science-fair/", fxAt(true));
+    const off = await still(q);
+    check("science-fair, Visual FX off: the papers' corners lie still where they start, some lifted more than others",
+      off.still && off.b.t.every((t) => t === 0) && new Set(off.b.tr).size === off.b.tr.length, off);
+    await q.close();
+    await sc.close();
+  }
 };

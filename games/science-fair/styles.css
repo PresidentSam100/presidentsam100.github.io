@@ -230,6 +230,59 @@ html.fx-moved #sun .rays { animation: sunspin 240s linear infinite paused !impor
 #banner::after { right: -12px; transform: rotate(24deg); }
 @media (max-width: 640px) { #banner { font-size: 14px; padding: 2px 14px 3px; } }
 
+/* ---- the desk fan's breeze -------------------------------------------
+   A desk fan stands by the board, turning from side to side, and its breeze
+   catches the free corners of the papers up on it: the foot of the pinned
+   score card, the title banner and the taped sheets. Each corner (an <i
+   class="curl">) is a flap of the paper's own face, its tip lifted a
+   little off the cork, which shows dark in its shadow where the tip has
+   lifted away; with Visual FX on it flutters in the fan's gusts, the left
+   corner of a paper a moment before its right as the fan sweeps across, and
+   each paper in its own turn. Held while a run is paused (body.breeze-held,
+   game.js); with FX off every corner holds still where it is, some lifted
+   more, some less. Only in the paper's bare margin, clear of its writing,
+   and never takes a press. */
+.curl {
+  position: absolute; bottom: -1px; width: var(--cs, 16px); height: var(--cs, 16px); pointer-events: none;
+  --ax: 1; --ay: -1; --fd: 4.8s; --fo: 0s;
+  /* the cork in the lifted tip's shadow */
+  clip-path: polygon(100% 0, 100% 100%, 0 100%);
+  background: linear-gradient(135deg, transparent 50%, #8c6743 50%, #74522f 100%);
+}
+.curl.r { right: -1px; }
+.curl.l { left: -1px; --ax: 1; --ay: 1; clip-path: polygon(0 0, 100% 100%, 0 100%); background: linear-gradient(225deg, transparent 50%, #8c6743 50%, #74522f 100%); }
+/* the flap, shaded from its fold to its tip, turning up about the fold */
+.curl b {
+  position: absolute; inset: 0; transform-origin: 50% 50%;
+  background: linear-gradient(135deg, transparent 49.5%, #cfc4a4 50%, #ebe4cf 57%, #fbf8ef 82%, #fffefa 100%);
+  /* (!important, and more particular than motion-toggle.js's FX-off rule,
+     which would end the flutter at once and lay every corner flat: here FX
+     off holds each corner where it is) */
+  animation: sf-flutter var(--fd) ease-in-out var(--fo) infinite paused !important;
+}
+.curl.l b { background: linear-gradient(225deg, transparent 49.5%, #cfc4a4 50%, #ebe4cf 57%, #fbf8ef 82%, #fffefa 100%); }
+html.fx-on body:not(.breeze-held) .curl b { animation-play-state: running !important; }
+/* (a gust, a flutter, a lull, and the fan comes round again) */
+@keyframes sf-flutter {
+  0% { transform: perspective(120px) rotate3d(var(--ax), var(--ay), 0, 12deg); }
+  10% { transform: perspective(120px) rotate3d(var(--ax), var(--ay), 0, 50deg); }
+  16% { transform: perspective(120px) rotate3d(var(--ax), var(--ay), 0, 30deg); }
+  23% { transform: perspective(120px) rotate3d(var(--ax), var(--ay), 0, 58deg); }
+  31% { transform: perspective(120px) rotate3d(var(--ax), var(--ay), 0, 24deg); }
+  40% { transform: perspective(120px) rotate3d(var(--ax), var(--ay), 0, 40deg); }
+  55% { transform: perspective(120px) rotate3d(var(--ax), var(--ay), 0, 8deg); }
+  78% { transform: perspective(120px) rotate3d(var(--ax), var(--ay), 0, 22deg); }
+  100% { transform: perspective(120px) rotate3d(var(--ax), var(--ay), 0, 12deg); }
+}
+/* each paper in its turn as the fan sweeps by (the left corner first) */
+.hud .curl.l { --fo: -1.1s; } .hud .curl.r { --fo: -0.8s; }
+#banner .curl { --cs: 12px; }
+#banner .curl.l { --fo: -3.3s; } #banner .curl.r { --fo: -2.9s; }
+.sheet .curl { --cs: 26px; }
+.sheet .curl.l { --fo: -2.2s; } .sheet .curl.r { --fo: -1.7s; }
+/* (a phone's sheet has a narrower margin at its foot: a smaller curl, still clear of the writing) */
+@media (max-width: 640px) { .sheet .curl { --cs: 18px; } }
+
 /* decorative pushpins */
 .pin {
   position: absolute; z-index: 4; width: 15px; height: 15px; border-radius: 50%;

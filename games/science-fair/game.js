@@ -154,7 +154,8 @@
     board.appendChild(sun);
     var banner = document.createElement("div");
     banner.id = "banner"; banner.className = "paper-card";
-    banner.innerHTML = "★ OUR SOLAR SYSTEM ★ &nbsp;·&nbsp; for <b>Prof.&nbsp;Sam&nbsp;Lu</b>";
+    banner.innerHTML = "★ OUR SOLAR SYSTEM ★ &nbsp;·&nbsp; for <b>Prof.&nbsp;Sam&nbsp;Lu</b>" +
+      '<i class="curl l" aria-hidden="true"><b></b></i><i class="curl r" aria-hidden="true"><b></b></i>';   // (its foot flutters in the fan's breeze, styles.css)
     board.appendChild(banner);
   }
   var stars = [];
@@ -704,7 +705,9 @@
     canPause: function () { return state === "watch" || state === "input" || state === "between"; },
     // on the card: this mode again from round 1, or back to the modes
     restart: function () { startRun(mode); },
-    menu: toMenu
+    menu: toMenu,
+    // (the papers' corners hold still in the fan's breeze too, styles.css)
+    onChange: function (on) { document.body.classList.toggle("breeze-held", on); }
   }) : { isPaused: function () { return false; } };
   // A run is in progress (paused or not) once a round is cleared, until the
   // miss that ends it: leaving then asks first. A Field Trip launch left
