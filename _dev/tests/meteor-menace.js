@@ -317,4 +317,122 @@ module.exports = async ({ browser, base, check, lib }) => {
     check("meteor-menace: in a small window and on the other laptop sizes the title keeps one line and the page fits (1280x720, 1440x700, 800x600, 700x500)",
       ["1280x720", "1440x700", "800x600", "700x500"].every((k) => rows[k].lines === 1 && rows[k].spill <= 0), rows);
   }
+
+  await inkStars({ browser, base, check, lib });
 };
+
+// ---- inked four-point stars round the cover: on the bare paper only (clear
+// of the corner box, the title, the star burst, the panel, the captions and
+// the corner buttons, wherever a scroll can take the page), some at every
+// size, under everything, taking no clicks, adding no scroll, there (and
+// showing) with Visual FX on and off. With FX on they twinkle; a paused game
+// holds them where they are and they twinkle again after; turned off on the
+// way they stop where they are (their own clocks kept, never sent back);
+// with FX off from the start they lie still.
+async function inkStars({ browser, base, check, lib }) {
+  const { devices } = require("@playwright/test");
+  const fxAt = (off) => ({ before: (pg) => pg.addInitScript((off) => { try { localStorage.setItem("reduceMotion:meteor-menace", off ? "1" : "0"); } catch (e) {} }, off) });
+  const look = (q) => q.evaluate(() => {
+    const s = document.getElementById("inkstars");
+    if (!s) return { missing: true };
+    const cs = getComputedStyle(s), S = [...s.children].filter((i) => !i.hidden), A = S.map((i) => i.getAnimations()[0]).filter(Boolean);
+    // (each star's box, untwinkled, against the cover's pieces where the
+    // scroll can bring them, and the corner buttons)
+    const more = Math.max(0, document.documentElement.scrollHeight - innerHeight), sy = scrollY;
+    const pieces = [];
+    for (const [sel, scrolls] of [[".issue-box", 1], ["#masthead h1", 1], [".star-burst", 1], ["#panel", 1], [".cap", 1], [".nav-back-games", 0], [".gs-corner", 0]])
+      for (const el of document.querySelectorAll(sel)) { const r = el.getBoundingClientRect(); if (r.width && r.height) pieces.push({ sel, l: r.left, r: r.right, t: r.top + (scrolls ? sy - more : 0), b: r.bottom + (scrolls ? sy : 0) }); }
+    const over = [];
+    for (const i of S) {
+      const x = parseFloat(i.style.left), y = parseFloat(i.style.top), h = parseFloat(i.style.getPropertyValue("--s")) / 2;
+      for (const p of pieces) if (x + h > p.l && x - h < p.r && y + h > p.t && y - h < p.b) over.push(p.sel);
+      if (x - h < 0 || y - h < 0 || x + h > innerWidth || y + h > innerHeight) over.push("edge");
+    }
+    return {
+      stars: S.length, painted: S.filter((i) => getComputedStyle(i).backgroundImage.startsWith('url("data:image/svg+xml')).length, over,
+      fixed: cs.position, z: cs.zIndex, events: cs.pointerEvents,
+      t: A[0] ? A[0].currentTime : null, poses: S.map((i) => getComputedStyle(i).transform),
+      anims: A.length, playing: A.filter((x) => x.playState === "running").length, held: document.body.classList.contains("mm-held")
+    };
+  });
+  const changed = (a, b) => a.poses.filter((x, k) => x !== b.poses[k]).length;
+  const moves = async (q) => {
+    const a = await look(q);
+    await q.waitForFunction((t) => { const i = document.querySelector("#inkstars i:not([hidden])"), x = i && i.getAnimations()[0]; return !!x && x.currentTime > t + 400; }, a.t || 0, { timeout: 6000, polling: 100 }).catch(() => {});
+    const b = await look(q);
+    return { a: a.t, b: b.t, changed: a.missing ? 0 : changed(a, b), playing: b.playing, anims: b.anims, moved: !a.missing && b.t > a.t + 400 && changed(a, b) > 0 && b.playing === b.anims && b.anims > 0 };
+  };
+  const still = async (q) => {
+    await q.waitForFunction(() => [...document.querySelectorAll("#inkstars i")].every((i) => i.getAnimations().every((x) => x.playState !== "running" && !x.pending)), null, { timeout: 5000 }).catch(() => {});
+    const a = await look(q); await q.waitForTimeout(700); const b = await look(q);
+    return { a: a.t, b: b.t, changed: a.missing ? -1 : changed(a, b), playing: b.playing, still: !a.missing && a.t === b.t && changed(a, b) === 0 && b.playing === 0 && b.anims === b.stars && b.stars > 0 };
+  };
+  for (const [label, opts] of [["1280x900", {}], ["1366x657", { viewport: { width: 1366, height: 657 } }], ["1280x600", { viewport: { width: 1280, height: 600 } }],
+    ["1707x890 at 1.5x", { viewport: { width: 1707, height: 890 }, deviceScaleFactor: 1.5 }], ["Pixel 7", devices["Pixel 7"]],
+    ["phone 320x568", { viewport: { width: 320, height: 568 }, isMobile: true, hasTouch: true }], ["sideways 844x390", { viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true }]]) {
+    const c = await lib.newContext(browser, opts);
+    const seen = {};
+    for (const off of [false, true]) {
+      const q = await lib.open(c, base, "games/meteor-menace/", fxAt(off));
+      await q.evaluate(() => document.fonts.ready);
+      const r = await look(q);
+      const sh = await q.evaluate(() => { const s = document.getElementById("inkstars"); if (!s) return null; const a = document.documentElement.scrollHeight, w = document.documentElement.scrollWidth; s.style.display = "none"; const b = document.documentElement.scrollHeight, v = document.documentElement.scrollWidth; s.style.display = ""; return a === b && w === v; });
+      // (showing: the page with them differs from the page without; the
+      // panel, whose rocks drift on the title even with FX off, hidden for both)
+      let shows = null;
+      if (off && !r.missing) {
+        await q.evaluate(() => { document.getElementById("panel").style.visibility = "hidden"; });
+        const a = await q.screenshot();
+        await q.evaluate(() => { document.getElementById("inkstars").style.visibility = "hidden"; });
+        const b = await q.screenshot();
+        await q.evaluate(() => { document.getElementById("inkstars").style.visibility = ""; });
+        shows = !a.equals(b);
+      }
+      seen[off ? "off" : "on"] = { stars: r.stars, painted: r.painted, over: r.over, fixed: r.fixed, z: r.z, events: r.events, noScroll: sh, shows, errs: q.errs.length };
+      await q.close();
+    }
+    const ok = (r) => r.stars >= 6 && r.painted === r.stars && r.over && r.over.length === 0 && r.fixed === "fixed" && r.z === "-1" && r.events === "none" && r.noScroll === true && r.errs === 0;
+    check("meteor-menace, " + label + ": ink stars lie on the bare paper round the cover, clear of every piece of it and the corner buttons, under everything, taking no clicks, adding no scroll, with Visual FX on and off",
+      ok(seen.on) && ok(seen.off) && seen.off.shows === true, seen);
+    await c.close();
+  }
+  const sc = await lib.newContext(browser);
+  let q = await lib.open(sc, base, "games/meteor-menace/", fxAt(false));
+  const onTitle = await moves(q);
+  await q.evaluate(() => window.__game.start());
+  await q.waitForTimeout(200);
+  await q.keyboard.press("p");
+  await q.waitForFunction(() => document.body.classList.contains("mm-held"), null, { timeout: 5000 }).catch(() => {});
+  const held = await still(q);
+  const state = await q.evaluate(() => window.__game.state);
+  await q.keyboard.press("p");
+  await q.waitForFunction(() => !document.body.classList.contains("mm-held"), null, { timeout: 5000 }).catch(() => {});
+  const again = await moves(q);
+  check("meteor-menace, Visual FX on: the ink stars twinkle; a paused game holds them where they are, and they twinkle again after",
+    onTitle.moved && state === "play" && held.still && again.moved, { onTitle, state, held, again });
+  // FX turned off on the way: judged by the stars' own clock, read in the
+  // same moment the switch is pressed (a busy machine may let them run on a
+  // little before the pause lands, but never back)
+  const before = await q.evaluate(() => { const i = document.querySelector("#inkstars i:not([hidden])"), a = i && i.getAnimations()[0]; const t = a ? a.currentTime : null; document.querySelector(".rm-toggle").click(); return t; });
+  const stopped = await still(q);
+  await q.evaluate(() => document.querySelector(".rm-toggle").click());
+  const on = await moves(q);
+  check("meteor-menace, Visual FX turned off on the way: the ink stars stop where they are, no jump; on again they twinkle on",
+    before > 300 && stopped.b >= before && stopped.b < before + 3000 && stopped.still && on.moved, { before, stopped, on });
+  // the cover moves (a narrower window): the same stars move with it, keeping their clocks
+  const kept = await q.evaluate(async () => {
+    const i = document.querySelector("#inkstars i"), a = i && i.getAnimations()[0];
+    if (!a) return { same: false };
+    const t0 = a.currentTime;
+    window.dispatchEvent(new Event("resize"));
+    return { same: document.querySelector("#inkstars i") === i && i.getAnimations()[0] === a, t0, t1: a.currentTime };
+  });
+  check("meteor-menace: scattered again (a resize), the same ink stars are moved and keep their own clocks", kept.same && kept.t1 >= kept.t0, kept);
+  check("meteor-menace (ink stars): no page errors", q.errs.length === 0, q.errs);
+  await q.close();
+  q = await lib.open(sc, base, "games/meteor-menace/", fxAt(true));
+  const off = await still(q);
+  check("meteor-menace, Visual FX off: the ink stars lie still where they start", off.still && off.b === 0, off);
+  await q.close();
+  await sc.close();
+}

@@ -28,6 +28,33 @@ body {
   background: none;
 }
 
+/* ---- ink stars round the cover --------------------------------------- */
+/* Little inked four-point stars printed on the paper round the cover, as
+   comic covers scatter them: some filled yellow inside an ink line, some
+   solid ink, of a few sizes. game.js scatters them over the bare paper only,
+   clear of the masthead, the panel, the captions and the corner buttons.
+   With Visual FX on each twinkles now and then at its own pace, swelling and
+   turning a little, held while a game is paused; with FX off they lie still
+   where they are, each as big as it was. Under everything, taking no
+   clicks. */
+#inkstars { position: fixed; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; }
+#inkstars i {
+  position: absolute; left: 0; top: 0; width: var(--s, 16px); height: var(--s, 16px); margin: calc(var(--s, 16px) / -2) 0 0 calc(var(--s, 16px) / -2);
+  background: center / 100% 100% no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 1.5C12.9 8.3 15.7 11.1 22.5 12C15.7 12.9 12.9 15.7 12 22.5C11.1 15.7 8.3 12.9 1.5 12C8.3 11.1 11.1 8.3 12 1.5Z' fill='%23ffcf3f' stroke='%231a1430' stroke-width='1.7' stroke-linejoin='round'/%3E%3C/svg%3E");
+  /* (!important, and more particular than motion-toggle.js's FX-off rule,
+     which would end the twinkle at once and set every star alike: here FX
+     off holds each where it is) */
+  animation: mm-twinkle var(--t, 4s) ease-in-out var(--d, 0s) infinite paused !important;
+}
+#inkstars i.ink { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 1.5C12.9 8.3 15.7 11.1 22.5 12C15.7 12.9 12.9 15.7 12 22.5C11.1 15.7 8.3 12.9 1.5 12C8.3 11.1 11.1 8.3 12 1.5Z' fill='%231a1430'/%3E%3C/svg%3E"); }
+/* mostly small and quiet, then a quick twinkle: up, turning, and back */
+@keyframes mm-twinkle {
+  0%, 55%, 100% { transform: scale(0.62) rotate(0deg); opacity: 0.55; }
+  70% { transform: scale(1) rotate(12deg); opacity: 0.95; }
+  82% { transform: scale(0.74) rotate(4deg); opacity: 0.7; }
+}
+html.fx-on body:not(.mm-held) #inkstars i { animation-play-state: running !important; }
+
 #page {
   /* the panel is 720x560; the last clamp keeps masthead + panel + captions
      inside the viewport height on short desktop screens */

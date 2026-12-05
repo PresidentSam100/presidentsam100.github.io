@@ -226,18 +226,76 @@
       root.setProperty("--mm-cost", Math.ceil(drop - Math.max(0, spare)) + "px");
     }
   }
-  fitMasthead();
+  // ---- ink stars round the cover ---------------------------------------------
+  // Little inked four-point stars on the bare paper round the cover
+  // (styles.css #inkstars): one in about two of every five 60 px squares of
+  // the window, its place, size and ink fixed by the square (so they're the
+  // same every visit), kept where it clears the corner box, the title, the star
+  // burst, the panel, the captions and the corner buttons by 10 px. They stay
+  // put on the window as the page scrolls (a short window on its side), so
+  // where it can scroll, a star clears whatever the scroll can bring under it
+  // too. Scattered again whenever the cover moves (a resize, the masthead
+  // refitted, the lettering come); the same stars are moved, so each keeps
+  // its own twinkle.
+  var inkstars = document.getElementById("inkstars");
+  function cell(i, j, k) {
+    var x = (Math.imul(i + 7919, 374761393) + Math.imul(j + 104729, 668265263) + Math.imul(k + 1, 1274126177)) >>> 0;
+    x = Math.imul(x ^ (x >>> 13), 1274126177) >>> 0;
+    return ((x ^ (x >>> 16)) >>> 0) / 4294967296;
+  }
+  function scatterStars() {
+    if (!inkstars) return;
+    var W = document.documentElement.clientWidth, H = window.innerHeight, CELL = 60, PAD = 10;
+    var sy = window.scrollY || 0, more = Math.max(0, document.documentElement.scrollHeight - H);
+    var clear = [];
+    function keepOff(sel, scrolls) {
+      Array.prototype.forEach.call(document.querySelectorAll(sel), function (el) {
+        var r = el.getBoundingClientRect();
+        if (r.width && r.height) clear.push([r.left - PAD, r.top + (scrolls ? sy - more : 0) - PAD, r.right + PAD, r.bottom + (scrolls ? sy : 0) + PAD]);
+      });
+    }
+    keepOff(".issue-box", true); keepOff("#masthead h1", true); keepOff(".star-burst", true); keepOff("#panel", true); keepOff(".cap", true);
+    keepOff(".nav-back-games", false); keepOff(".gs-corner", false);
+    var at = [];
+    for (var j = 0; j * CELL < H; j++) for (var i = 0; i * CELL < W; i++) {
+      if (cell(i, j, 0) > 0.38) continue;
+      var s = Math.round(12 + cell(i, j, 1) * 14), x = i * CELL + 10 + cell(i, j, 2) * (CELL - 20), y = j * CELL + 10 + cell(i, j, 3) * (CELL - 20), h = s / 2;
+      if (x - h < 4 || y - h < 4 || x + h > W - 4 || y + h > H - 4) continue;
+      if (clear.some(function (c) { return x + h > c[0] && x - h < c[2] && y + h > c[1] && y - h < c[3]; })) continue;
+      at.push([x, y, s, cell(i, j, 4) < 0.35]);
+    }
+    // (64 at most: on a wide window, every so many of them, so the whole margin keeps its share)
+    if (at.length > 64) at = at.filter(function (p, k) { return Math.floor(k * 64 / at.length) !== Math.floor((k - 1) * 64 / at.length); });
+    for (var k = inkstars.children.length; k < at.length; k++) {
+      // (a star's own pace and its place in its round: its own, wherever it goes)
+      var st = document.createElement("i"), t = 3.2 + cell(k, 0, 5) * 2.8;
+      st.style.setProperty("--t", t.toFixed(2) + "s");
+      st.style.setProperty("--d", (-cell(k, 0, 6) * t).toFixed(2) + "s");
+      inkstars.appendChild(st);
+    }
+    Array.prototype.forEach.call(inkstars.children, function (st, k) {
+      var p = at[k];
+      st.hidden = !p;
+      if (!p) return;
+      st.style.left = p[0].toFixed(1) + "px"; st.style.top = p[1].toFixed(1) + "px";
+      st.style.setProperty("--s", p[2] + "px");
+      st.classList.toggle("ink", p[3]);
+    });
+  }
+  function fitCover() { fitMasthead(); scatterStars(); }
+
+  fitCover();
   // the corner row is built when the page has loaded, and its buttons take
   // their width from the font once it arrives
   document.addEventListener("DOMContentLoaded", function () {
-    fitMasthead();
+    fitCover();
     if (!window.ResizeObserver) return;
-    var watch = new ResizeObserver(function () { fitMasthead(); });
+    var watch = new ResizeObserver(function () { fitCover(); });
     [".nav-back-games", ".gs-corner"].forEach(function (s) { var el = document.querySelector(s); if (el) watch.observe(el); });
   });
-  window.addEventListener("load", fitMasthead);
-  window.addEventListener("resize", fitMasthead);
-  if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitMasthead, function () {});
+  window.addEventListener("load", fitCover);
+  window.addEventListener("resize", fitCover);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitCover, function () {});
 
   // ---- input -----------------------------------------------------------------
   var input = { left: false, right: false, thrust: false, fire: false };
@@ -1017,7 +1075,8 @@
   // ---- pause + loop -----------------------------------------------------------
   var P = window.GameShell ? GameShell.pausable({
     canPause: function () { return state === "play"; },
-    onChange: function (p) { if (p) { thrustSnd(false); releaseAll(); } },
+    // (the ink stars round the cover hold too, styles.css #inkstars)
+    onChange: function (p) { document.body.classList.toggle("mm-held", p); if (p) { thrustSnd(false); releaseAll(); } },
     restart: start          // on the card: a new game from wave 1 (there is no menu to go back to)
   }) : { isPaused: function () { return false; } };
 
