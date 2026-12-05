@@ -419,5 +419,109 @@ module.exports = async ({ browser, base, check, lib }) => {
       badLaptop.length === 0 && badPhone.length === 0, { badLaptop, badPhone, res });
   }
 
+
+  // ---- loose threads and snippets of the prints on the mat: eight, drawn,
+  // most of them in the window from the first moment, under everything on
+  // the mat, taking no clicks, adding no scroll, with Visual FX on and off.
+  // With FX on they drift across; a pause holds them where they are, and
+  // they drift on after; turned off on the way they stop where they are
+  // (their own clock kept, never sent back); with FX off from the start
+  // they lie still.
+  {
+    const fxAt = (off) => ({ before: (pg) => pg.addInitScript((off) => { try { localStorage.setItem("reduceMotion:patchword", off ? "1" : "0"); } catch (e) {} }, off) });
+    const look = (q) => q.evaluate(() => {
+      const s = document.getElementById("scraps");
+      if (!s) return { missing: true };
+      const cs = getComputedStyle(s), L = [...s.children], table = document.getElementById("table");
+      const first = L[0], drift = first && first.getAnimations().find((x) => /drift/.test(x.animationName));
+      const all = L.flatMap((i) => i.getAnimations());
+      return {
+        scraps: L.length, painted: L.filter((i) => getComputedStyle(i).backgroundImage !== "none").length,
+        inView: L.filter((i) => { const r = i.getBoundingClientRect(); return r.right > 0 && r.left < innerWidth && r.bottom > 0 && r.top < innerHeight; }).length,
+        fixed: cs.position, events: cs.pointerEvents, z: cs.zIndex,
+        // painted in the page's order, before the table and everything on it
+        under: !!(s.compareDocumentPosition(table) & Node.DOCUMENT_POSITION_FOLLOWING) && getComputedStyle(table).position === "fixed" && getComputedStyle(table).zIndex === "auto",
+        t: drift ? drift.currentTime : null, x: first ? +new DOMMatrix(getComputedStyle(first).transform).m41.toFixed(2) : null,
+        playing: all.filter((x) => x.playState === "running").length, anims: all.length
+      };
+    });
+    const moves = async (q) => {
+      const a = await look(q);
+      await q.waitForFunction((t) => { const i = document.querySelector("#scraps i"), x = i && i.getAnimations().find((y) => /drift/.test(y.animationName)); return !!x && x.currentTime > t + 400; }, a.t || 0, { timeout: 6000, polling: 100 }).catch(() => {});
+      const b = await look(q);
+      return { a: { t: a.t, x: a.x }, b: { t: b.t, x: b.x }, playing: b.playing, moved: !a.missing && b.t > a.t + 400 && b.x > a.x && b.playing === 16 };
+    };
+    const still = async (q) => {
+      await q.waitForFunction(() => { const s = document.getElementById("scraps"); return !!s && [...s.children].every((i) => i.getAnimations().every((x) => x.playState !== "running" && !x.pending)); }, null, { timeout: 5000 }).catch(() => {});
+      const a = await look(q); await q.waitForTimeout(700); const b = await look(q);
+      return { a: { t: a.t, x: a.x }, b: { t: b.t, x: b.x }, still: !a.missing && a.t === b.t && a.x === b.x && b.playing === 0 && b.anims === 16 };
+    };
+    for (const [label, opts] of [["1280x900", {}], ["1366x657", { viewport: { width: 1366, height: 657 } }], ["1280x600", { viewport: { width: 1280, height: 600 } }],
+      ["1707x890 at 1.5", { viewport: { width: 1707, height: 890 }, deviceScaleFactor: 1.5 }],
+      ["Pixel 7", devices["Pixel 7"]], ["phone 320x568", { viewport: { width: 320, height: 568 }, isMobile: true, hasTouch: true }], ["sideways 844x390", { viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true }]]) {
+      const c = await lib.newContext(browser, opts);
+      const seen = {};
+      for (const off of [false, true]) {
+        const q = await open(c, fxAt(off));
+        await q.evaluate(() => Patchword.start("quick"));
+        await wait(q, 200);
+        const r = await look(q);
+        const sh = await q.evaluate(() => { const s = document.getElementById("scraps"); if (!s) return null; const a = document.documentElement.scrollHeight, w = document.documentElement.scrollWidth; s.style.display = "none"; const b = document.documentElement.scrollHeight, v = document.documentElement.scrollWidth; s.style.display = ""; return a === b && w === v; });
+        seen[off ? "off" : "on"] = Object.assign(r, { noScroll: sh, errs: q.errs.length });
+        await q.close();
+      }
+      const ok = (r) => !r.missing && r.scraps === 8 && r.painted === 8 && r.inView >= 5 && r.fixed === "fixed" && r.events === "none" && r.under && r.noScroll === true && r.errs === 0;
+      check("patchword, " + label + ": loose threads and snippets (eight, drawn, most in view from the first moment) lie on the mat under the block, taking no clicks, adding no scroll, with Visual FX on and off",
+        ok(seen.on) && ok(seen.off), seen);
+      await c.close();
+    }
+    const sc = await lib.newContext(browser);
+    let q = await open(sc, fxAt(false));
+    const onMenu = await moves(q);
+    await q.evaluate(() => Patchword.start("quick"));
+    const inRound = await moves(q);
+    await q.click(".gs-pause-btn");
+    await q.waitForFunction(() => document.body.classList.contains("paused"), null, { timeout: 5000 }).catch(() => {});
+    const held = await still(q);
+    await q.keyboard.press("Enter");
+    await q.waitForFunction(() => !document.body.classList.contains("paused"), null, { timeout: 5000 }).catch(() => {});
+    const again = await moves(q);
+    check("patchword, Visual FX on: the threads and snippets drift across the mat on the menu and in a round; a pause holds them where they are, and they drift on after",
+      onMenu.moved && inRound.moved && held.still && again.moved, { onMenu, inRound, held, again });
+    // FX turned off on the way: judged by the drift's own clock, read in the
+    // same moment the switch is pressed (a busy machine may let them drift
+    // on a little before the pause lands, but never back)
+    const before = await q.evaluate(() => { const i = document.querySelector("#scraps i"), a = i && i.getAnimations().find((x) => /drift/.test(x.animationName)); const t = a ? a.currentTime : null; document.querySelector(".rm-toggle").click(); return t; });
+    const stopped = await still(q);
+    await q.evaluate(() => document.querySelector(".rm-toggle").click());
+    const on = await moves(q);
+    check("patchword, Visual FX turned off on the way: the threads and snippets stop where they are, no jump; on again they drift on",
+      before > 300 && stopped.b.t >= before && stopped.b.t < before + 3000 && stopped.still && on.moved, { before, stopped, on });
+    await done(q, "(scraps)");
+    q = await open(sc, fxAt(true));
+    const off = await still(q);
+    check("patchword, Visual FX off: the threads and snippets lie still where they start", off.still && off.b.t === 0, off);
+    // and they are drawn on the mat: in a round, a spot on a scrap clear of
+    // everything on the mat changes with the scraps hidden
+    await q.evaluate(() => Patchword.start("quick"));
+    await wait(q, 200);
+    const spot = await q.evaluate(() => {
+      for (const i of document.querySelectorAll("#scraps i")) {
+        const r = i.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+        if (x < 10 || y < 10 || x > innerWidth - 10 || y > innerHeight - 10) continue;
+        const hit = document.elementFromPoint(x, y);
+        if (hit === document.body || hit === document.documentElement || hit === document.getElementById("table") || (hit && hit.id === "work")) return [Math.round(x), Math.round(y)];
+      }
+      return null;
+    });
+    const clip = spot && { x: spot[0] - 6, y: spot[1] - 6, width: 12, height: 12 };
+    const lit = clip && (await q.screenshot({ clip })).toString("base64");
+    await q.evaluate(() => { const s = document.getElementById("scraps"); if (s) s.style.display = "none"; });
+    const bare = clip && (await q.screenshot({ clip })).toString("base64");
+    check("patchword, 1280x900: the threads and snippets are drawn on the mat (a spot on one, clear of the block, changes without them)", !!clip && lit !== bare, { spot });
+    await done(q, "(scraps, FX off)");
+    await sc.close();
+  }
+
   await ctx.close();
 };

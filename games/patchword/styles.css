@@ -63,6 +63,46 @@ body::before {
 .rulers { position: fixed; inset: 0; pointer-events: none; font-family: var(--mono); font-size: 10px; color: rgba(236, 214, 240, 0.55); }
 .rulers span { position: absolute; line-height: 1; }
 
+/* ---- loose threads and snippets ----------------------------------------
+   The ends of a few threads and the trimmings of the cotton prints lie
+   about the mat: four curls of thread (red, navy, gold, cream) and four
+   snippets cut from the block's own prints (ragged offcuts and slivers). With Visual FX on they drift slowly across it from left to right
+   in a draught, each at its own pace (a crossing in about one and a half
+   to two and a half minutes), turning a little and wavering as they go,
+   under everything on the mat (the block, the tape, the tissue). Held while
+   a round is paused; with FX off they lie still where they are (as first
+   strewn, from the start). They are dimmed, so they never read as part of
+   the block. */
+.scraps { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
+.scraps i {
+  position: absolute; left: 0; top: var(--y); width: var(--w); height: var(--h); opacity: 0.45;
+  /* (!important, and more particular than motion-toggle.js's FX-off rule,
+     which would end the drift at once and snap each scrap back: here FX off
+     holds them where they are) */
+  animation: pw-drift var(--d) linear calc(var(--d) * var(--at)) infinite paused, pw-waver var(--wd) ease-in-out calc(var(--wd) * var(--at)) infinite alternate paused !important;
+}
+html.fx-on body:not(.paused) .scraps i { animation-play-state: running !important; }
+/* from just off the mat's left edge to just off its right */
+@keyframes pw-drift {
+  from { transform: translate(calc(-100% - 24px), 0) rotate(var(--r0)); }
+  to { transform: translate(calc(100vw + 24px), var(--dy)) rotate(var(--r1)); }
+}
+@keyframes pw-waver { from { translate: 0 calc(-1 * var(--wv)); } to { translate: 0 var(--wv); } }
+.scraps .th { opacity: 0.72; background: center / contain no-repeat; }
+.scraps i:nth-child(1) { --y: 14%; --w: 88px; --h: 34px; --d: 96s; --at: -0.15; --r0: -10deg; --r1: 50deg; --dy: 6vh; --wd: 7s; --wv: 6px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 88 34'%3E%3Cpath d='M3 22 C14 6 24 6 30 16 S44 30 52 18 S66 4 74 14 S84 26 85 20' fill='none' stroke='%23d23a52' stroke-width='1.8' stroke-linecap='round'/%3E%3C/svg%3E"); }
+.scraps i:nth-child(2) { --y: 63%; --w: 74px; --h: 40px; --d: 124s; --at: -0.62; --r0: 20deg; --r1: -40deg; --dy: -8vh; --wd: 9s; --wv: 8px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 74 40'%3E%3Cpath d='M4 30 C16 30 22 10 34 10 C46 10 46 28 36 28 C26 28 30 8 46 8 C58 8 62 22 70 18' fill='none' stroke='%234a6db0' stroke-width='1.8' stroke-linecap='round'/%3E%3C/svg%3E"); }
+.scraps i:nth-child(3) { --y: 40%; --w: 96px; --h: 28px; --d: 108s; --at: -0.41; --r0: -25deg; --r1: 15deg; --dy: 5vh; --wd: 8s; --wv: 5px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 96 28'%3E%3Cpath d='M3 14 C20 2 30 26 48 14 S76 4 93 16' fill='none' stroke='%23e2b13c' stroke-width='1.8' stroke-linecap='round'/%3E%3C/svg%3E"); }
+.scraps i:nth-child(4) { --y: 85%; --w: 60px; --h: 30px; --d: 88s; --at: -0.83; --r0: 40deg; --r1: 100deg; --dy: -4vh; --wd: 6.5s; --wv: 5px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 30'%3E%3Cpath d='M4 24 C10 6 22 4 26 14 S40 28 56 8' fill='none' stroke='%23f2e6cf' stroke-width='1.8' stroke-linecap='round'/%3E%3C/svg%3E"); }
+/* the snippets: each wears one of the prints (their classes in index.html) */
+.scraps i:nth-child(5) { --y: 25%; --w: 34px; --h: 24px; --d: 136s; --at: -0.72; --r0: 0deg; --r1: 70deg; --dy: 7vh; --wd: 10s; --wv: 7px; clip-path: polygon(0 34%, 38% 0, 100% 16%, 88% 100%, 12% 84%); }
+.scraps i:nth-child(6) { --y: 74%; --w: 58px; --h: 10px; --d: 116s; --at: -0.27; --r0: -8deg; --r1: 22deg; --dy: -5vh; --wd: 8.5s; --wv: 6px; clip-path: polygon(0 12%, 100% 0, 98% 100%, 2% 86%); }
+.scraps i:nth-child(7) { --y: 52%; --w: 46px; --h: 12px; --d: 100s; --at: -0.05; --r0: 30deg; --r1: -30deg; --dy: 4vh; --wd: 7.5s; --wv: 5px; clip-path: polygon(0 40%, 100% 0, 100% 45%, 0 100%); }
+.scraps i:nth-child(8) { --y: 93%; --w: 30px; --h: 26px; --d: 142s; --at: -0.5; --r0: 15deg; --r1: 80deg; --dy: -6vh; --wd: 9.5s; --wv: 6px; clip-path: polygon(6% 10%, 94% 0, 100% 86%, 0 100%); }
+
 .nav-back-games {
   position: fixed; top: 14px; left: 14px; z-index: 50;
   font-family: var(--sans); font-size: 15px; font-weight: 700; line-height: 1;
