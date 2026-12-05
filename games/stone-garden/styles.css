@@ -35,6 +35,102 @@ body {
   min-height: 100vh;
 }
 
+/* ---- the water spout at the garden's edge ---------------------------------
+   In the moss across the bed from the name board, a bamboo water spout: a
+   thin pipe trickles water into a bamboo tube on a pivot; the tube slowly
+   fills, its open end sinking, then tips, pours into a stone basin and
+   knocks back onto its rest stone (one round in 9 s). With Visual FX on it
+   fills and tips, on the menu, in a game and on the end card; held while a
+   game is paused (body.spout-held, game.js). With FX off it stands still,
+   part filled. game.js (placeSpout) stands it beside the bed's lower right
+   corner where the moss has room, its foot level with the name board's,
+   else on the moss under the record line at the right, and sizes it to the
+   room there (every size is in em, from its font size). On the moss under
+   everything, taking no clicks. */
+body { isolation: isolate; }
+.spout {
+  position: absolute; left: 0; top: 0; z-index: -1; pointer-events: none; visibility: hidden;
+  font-size: 10px; width: 12em; height: 10em;
+  --sd: 9s; --so: -2.2s;
+}
+.spout.placed { visibility: visible; }
+.spout i { position: absolute; display: block; }
+/* the stone basin, water in its hollow */
+.spout .basin {
+  left: 0.6em; top: 7.7em; width: 4.6em; height: 2.1em; border-radius: 50% / 45%;
+  background:
+    radial-gradient(ellipse 1.7em 0.5em at 50% 0.75em, #8fb3be 0 55%, #5f8590 70%, transparent 74%),
+    radial-gradient(ellipse at 40% 30%, #a3a59b, #7b7d74 60%, #55574f);
+  box-shadow: 0 0.25em 0.4em rgba(20, 28, 8, 0.45);
+}
+/* the stone the tube's closed end knocks on */
+.spout .rest {
+  left: 9.3em; top: 7em; width: 2.5em; height: 1.6em; border-radius: 50% 50% 45% 45%;
+  background: radial-gradient(ellipse at 40% 30%, #9a9c92, #6f7169 60%, #4b4d46);
+  box-shadow: 0 0.2em 0.35em rgba(20, 28, 8, 0.45);
+}
+/* the posts at the pivot, the axle on them */
+.spout .post {
+  left: 6.15em; top: 4.85em; width: 0.6em; height: 4.7em; border-radius: 0.1em;
+  background: linear-gradient(90deg, #a9b35c, #7d8c33 55%, #56631f);
+}
+.spout .post.b { left: 6.6em; top: 5em; height: 4.5em; filter: brightness(0.8); }
+.spout .post::before { content: ""; position: absolute; left: 50%; top: 0.1em; width: 0.45em; height: 0.45em; margin-left: -0.225em; border-radius: 50%; background: #3e4618; }
+/* (standing in a tuft of moss, as the name board's posts do) */
+.spout .post:not(.b)::after {
+  content: ""; position: absolute; left: 50%; bottom: -0.45em; width: 2.8em; height: 0.95em; transform: translateX(-38%); border-radius: 50%;
+  background: radial-gradient(circle at 40% 40%, var(--moss-hi), var(--moss) 60%, var(--moss-deep)); box-shadow: 0 1px 2px rgba(20, 28, 8, 0.4);
+}
+/* the water: the trickle off the pipe (reaching on to the basin while the
+   tube is tipped away), and the pour out of the tipped tube */
+.spout .stream {
+  left: 3.1em; top: 2.3em; width: 0.22em; height: 1.65em; border-radius: 0.11em; transform-origin: 50% 0;
+  background: linear-gradient(180deg, rgba(214, 236, 245, 0.95), rgba(176, 214, 230, 0.7));
+}
+.spout .pour {
+  left: 2.5em; top: 6.95em; width: 0.42em; height: 1.2em; border-radius: 0.2em; opacity: 0;
+  background: linear-gradient(180deg, rgba(214, 236, 245, 0.95), rgba(176, 214, 230, 0.6));
+}
+/* the tube: green bamboo, a node near its closed end, its open end cut on a
+   slant, on the pivot at the posts' top */
+.spout .tube {
+  left: 2.4em; top: 4.65em; width: 8.2em; height: 1.1em; border-radius: 0 0.3em 0.3em 0;
+  transform-origin: 4.1em 50%;
+  background:
+    radial-gradient(ellipse 0.42em 0.5em at 0.75em 50%, #3a4416 0 70%, transparent 76%),
+    linear-gradient(90deg, transparent 0 73%, rgba(70, 80, 24, 0.6) 73% 75.5%, transparent 75.5%),
+    linear-gradient(180deg, #cbd681, #98aa43 45%, #6b7c28);
+  clip-path: polygon(1.05em 0, 100% 0, 100% 100%, 0 100%);
+  box-shadow: 0 0.2em 0.3em rgba(20, 28, 8, 0.35);
+}
+/* the pipe the water comes down, out of the moss on the left */
+.spout .pipe {
+  left: -0.6em; top: 1.45em; width: 4.3em; height: 0.75em; border-radius: 0.35em; transform-origin: 0 50%; transform: rotate(8deg);
+  background: radial-gradient(ellipse 0.25em 0.32em at calc(100% - 0.35em) 50%, #3a4416 0 70%, transparent 76%), linear-gradient(180deg, #bfca73, #8d9f3c 50%, #637323);
+}
+/* (!important, and more particular than motion-toggle.js's FX-off rule,
+   which would end the round at once and snap the tube back: here FX off
+   holds it where it is. The three keep one clock: the same round, the same
+   start, a little way into the filling) */
+.spout .tube { animation: sg-tip var(--sd) linear var(--so) infinite paused !important; }
+.spout .pour { animation: sg-pour var(--sd) linear var(--so) infinite paused !important; }
+.spout .stream { animation: sg-stream var(--sd) linear var(--so) infinite paused !important; }
+html.fx-on body:not(.spout-held) .spout .tube, html.fx-on body:not(.spout-held) .spout .pour,
+html.fx-on body:not(.spout-held) .spout .stream { animation-play-state: running !important; }
+/* filling (slow, the open end sinking faster as the water weighs), the tip,
+   the pour, the knock back onto the rest stone and a little bounce */
+@keyframes sg-tip {
+  0% { transform: rotate(18deg); animation-timing-function: ease-in; }
+  76% { transform: rotate(5deg); animation-timing-function: ease-in; }
+  81% { transform: rotate(-26deg); animation-timing-function: linear; }
+  88% { transform: rotate(-23deg); animation-timing-function: ease-in; }
+  92% { transform: rotate(21deg); animation-timing-function: ease-out; }
+  96% { transform: rotate(16.5deg); animation-timing-function: ease-in-out; }
+  100% { transform: rotate(18deg); }
+}
+@keyframes sg-pour { 0%, 78% { opacity: 0; } 81% { opacity: 0.95; } 88% { opacity: 0.8; } 91%, 100% { opacity: 0; } }
+@keyframes sg-stream { 0%, 77% { transform: scaleY(1); } 81%, 88% { transform: scaleY(3.5); } 91%, 100% { transform: scaleY(1); } }
+
 .nav-back-games {
   position: fixed; top: 16px; left: 18px; z-index: 50;
   font-family: inherit; font-size: 15px; font-weight: 700;

@@ -209,6 +209,7 @@
   // bed's left edge, as big as the room left on the screen allows (only where
   // there's none at all does it stand below the first screen). It is placed
   // over the page, so it takes no room from the garden itself.
+  var boardBeside = false;   // (where the name board went: beside the bed, or under the record line; the spout follows)
   function placeBoard() {
     var nb = $("nameboard");
     if (!nb) return;
@@ -217,6 +218,7 @@
     var put = function (x, y) {
       nb.style.left = Math.round(x - gd.left) + "px"; nb.style.top = Math.round(y - gd.top) + "px";
       nb.classList.add("placed");
+      placeSpout();
     };
     var size = function (f, low) { nb.style.fontSize = f + "px"; nb.classList.toggle("low", low); return nb.offsetHeight; };
     for (var f = 17; f >= 14; f--) {
@@ -227,7 +229,7 @@
         // sideways, has it stand higher up its side, where it can be seen)
         var foot = Math.min(fr.bottom, window.innerHeight - window.scrollY - 4);
         if (foot - nb.offsetHeight < fr.top) foot = fr.bottom;
-        put(fr.left - gap - w, foot - nb.offsetHeight); return;
+        boardBeside = true; put(fr.left - gap - w, foot - nb.offsetHeight); return;
       }
     }
     // (the sizes it may take under the record line, biggest first: full legs
@@ -236,7 +238,29 @@
     var tries = [[17, 0], [16, 0], [15, 0], [14, 0], [13, 0], [12, 0], [12, 1], [11, 1], [10, 1]];
     for (k = 0; k < tries.length; k++) { h = size(tries[k][0], !!tries[k][1]); if (h <= room) break; }
     if (k === tries.length) { h = size(11, true); room = h + 6; }
-    put(fr.left + 4, rec.bottom + Math.max(1, Math.min(18, Math.round((room - h) / 3))));
+    boardBeside = false; put(fr.left + 4, rec.bottom + Math.max(1, Math.min(18, Math.round((room - h) / 3))));
+  }
+  // The water spout stands across the bed from the name board, as the board
+  // stands: beside the bed's lower right corner when the board is beside its
+  // lower left, its foot level with the board's (12 px a font em, smaller
+  // where the moss is narrower), else on the moss under the record line at
+  // the right end of the bed, sized to the room there (to 3 px; under that
+  // it isn't shown). In page px, as the board is: it stays
+  // with the garden as the page scrolls.
+  function placeSpout() {
+    var sp = document.querySelector(".spout"), nb = $("nameboard");
+    if (!sp || !nb) return;
+    var fr = document.querySelector(".frame").getBoundingClientRect(), b = nb.getBoundingClientRect(), rec = $("record").getBoundingClientRect();
+    var at = function (x, y, f) {
+      sp.style.fontSize = f + "px"; sp.style.left = Math.round(x + window.scrollX) + "px"; sp.style.top = Math.round(y + window.scrollY) + "px";
+      sp.classList.add("placed");
+    };
+    var f;
+    if (boardBeside) for (f = 12; f >= 5; f--) if (fr.right + 2 * f + 12 * f <= window.innerWidth - 10) { at(fr.right + 2 * f, b.bottom - 10 * f, f); return; }
+    var room = Math.max(window.innerHeight - rec.bottom - 4, b.bottom - rec.bottom);
+    f = Math.min(12, Math.floor(room / 10), Math.floor((fr.right - b.right - 8) / 12));
+    if (f < 3) { sp.classList.remove("placed"); return; }
+    at(fr.right - 12 * f, rec.bottom + Math.max(1, (room - 10 * f) / 2), f);
   }
   window.addEventListener("resize", placeBoard);
   if (document.fonts) {
@@ -420,6 +444,7 @@
     menu: toMenu,
     // (no clock to stop, but a keeper thinking waits for the card)
     onChange: function (paused) {
+      document.body.classList.toggle("spout-held", paused);   // (the water spout at the garden's edge holds too, styles.css)
       if (paused) { clearTimeout(timer); busy = false; }
       else { notice = ""; paint(); next(); }
     }

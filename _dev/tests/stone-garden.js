@@ -385,4 +385,113 @@ module.exports = async ({ browser, base, check, lib }) => {
     }
   }
   await ctx.close();
+
+  // ---- the water spout at the garden's edge: a bamboo tube on a pivot that
+  // fills from a trickling pipe, tips into a stone basin and knocks back; a
+  // layer of its own in the moss across the bed from the name board, under
+  // everything, clear of the bed, the words and the buttons, taking no
+  // clicks, adding no scroll, there with Visual FX on and off. With
+  // FX on it fills and tips, on the menu, in a game and on the end card; a
+  // pause holds it where it is and it goes on after; turned off on the way it
+  // stops where it is (its own clock kept, never sent back); with FX off from
+  // the start it stands still, part filled.
+  {
+    const { devices } = require("@playwright/test");
+    const fxAt = (off) => ({ before: (pg) => pg.addInitScript((off) => { try { localStorage.setItem("reduceMotion:stone-garden", off ? "1" : "0"); } catch (e) {} }, off) });
+    const parts = () => [".tube", ".pour", ".stream"].map((k) => document.querySelector(".spout " + k)).filter(Boolean);
+    const look = (q) => q.evaluate((parts) => {
+      const all = new Function("return " + parts)()(), s = document.querySelector(".spout");
+      if (!s) return { missing: true, all: [] };
+      const cs = getComputedStyle(s), b = s.getBoundingClientRect();
+      const through = [[b.left + b.width * 0.3, b.top + b.height * 0.85], [b.left + b.width * 0.55, b.top + b.height * 0.5], [b.left + b.width * 0.85, b.top + b.height * 0.75]]
+        .every(([x, y]) => { const e = document.elementFromPoint(x, y); return !e || !s.contains(e); });
+      return { fixed: cs.position, z: cs.zIndex, events: cs.pointerEvents, hidden: s.getAttribute("aria-hidden"), iso: getComputedStyle(document.body).isolation, through,
+        parts: s.children.length, placed: s.classList.contains("placed") && cs.visibility === "visible", size: Math.round(b.width) + "x" + Math.round(b.height),
+        inside: b.left >= 0 && b.top >= 0 && b.right + scrollX <= document.documentElement.scrollWidth && b.bottom + scrollY <= document.documentElement.scrollHeight,
+        // (no piece of it under a word or a button on the page; the cards are
+        // opaque, so what is on them is clear of it whatever lies under)
+        onWriting: (() => {
+          const pieces = [...s.children].map((e) => e.getBoundingClientRect()), out = [];
+          const marks = [...document.querySelectorAll("button, kbd, .nameboard .plank, .nameboard .post, .frame")].filter((x) => x.getClientRects().length && !s.contains(x) && !x.closest(".card")).map((x) => [x.id || x.className || x.tagName, x.getBoundingClientRect()]);
+          const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+          for (let n = w.nextNode(); n; n = w.nextNode()) { if (!n.textContent.trim() || s.contains(n) || n.parentElement.closest(".card")) continue; const g = document.createRange(); g.selectNodeContents(n); for (const x of g.getClientRects()) if (x.width > 0) marks.push([n.textContent.trim().slice(0, 16), x]); }
+          for (const [k, m] of marks) if (pieces.some((p) => p.left < m.right && m.left < p.right && p.top < m.bottom && m.top < p.bottom)) out.push(k);
+          return out;
+        })(),
+        all: all.map((e) => { const a = e.getAnimations()[0]; return { t: a ? a.currentTime : null, run: !!a && a.playState === "running", tr: getComputedStyle(e).transform, o: +(+getComputedStyle(e).opacity).toFixed(3) }; }),
+        // (the tube's turn, from its matrix)
+        deg: all[0] ? +(Math.atan2(new DOMMatrix(getComputedStyle(all[0]).transform).b, new DOMMatrix(getComputedStyle(all[0]).transform).a) * 180 / Math.PI).toFixed(1) : null };
+    }, parts.toString());
+    // (judged by the tube, which turns all round; the water keeps its clock)
+    const moves = async (q) => {
+      const a = await look(q);
+      await q.waitForFunction(({ parts, t }) => { const all = new Function("return " + parts)()(); return all.length === t.length && all.every((e, k) => { const x = e.getAnimations()[0]; return !!x && x.currentTime > t[k] + 600; }); }, { parts: parts.toString(), t: a.all.map((x) => x.t || 0) }, { timeout: 8000, polling: 100 }).catch(() => {});
+      const b = await look(q);
+      return { a: a.all.map((x) => Math.round(x.t)), tube: [a.all[0] && a.all[0].tr, b.all[0] && b.all[0].tr],
+        moved: a.all.length === 3 && b.all.length === 3 && b.all.every((x, k) => x.t > a.all[k].t + 600 && x.run) && b.all[0].tr !== a.all[0].tr };
+    };
+    const still = async (q) => {
+      await q.waitForFunction((parts) => new Function("return " + parts)()().every((e) => e.getAnimations().every((x) => x.playState !== "running" && !x.pending)), parts.toString(), { timeout: 5000 }).catch(() => {});
+      const a = await look(q); await q.waitForTimeout(700); const b = await look(q);
+      return { t: b.all.map((x) => x.t), deg: b.deg, still: b.all.length === 3 && JSON.stringify(a.all) === JSON.stringify(b.all) && b.all.every((x) => !x.run) };
+    };
+    const touch = (w, h) => ({ viewport: { width: w, height: h }, isMobile: true, hasTouch: true });
+    for (const [label, opts] of [["1280x900", {}], ["1366x657", { viewport: { width: 1366, height: 657 } }], ["1280x600", { viewport: { width: 1280, height: 600 } }],
+      ["1707x890 at 1.5", { viewport: { width: 1707, height: 890 }, deviceScaleFactor: 1.5 }], ["Pixel 7", devices["Pixel 7"]], ["320x568", touch(320, 568)], ["sideways 844x390", touch(844, 390)],
+      // (between: the name board under the record line, the moss at the sides narrow)
+      ["900x700", { viewport: { width: 900, height: 700 } }], ["tablet 768x1024", touch(768, 1024)]]) {
+      const c = await lib.newContext(browser, opts);
+      const seen = {};
+      for (const off of [false, true]) {
+        const q = await lib.open(c, base, "games/stone-garden/", fxAt(off));
+        const sh = () => q.evaluate(() => { const s = document.querySelector(".spout"); if (!s) return null; const sz = () => [document.documentElement, ...document.querySelectorAll(".panel")].map((e) => e.scrollWidth + "x" + e.scrollHeight).join(); const a = sz(); s.style.display = "none"; const b = sz(); s.style.display = ""; return a === b; });
+        const menu = Object.assign(await look(q), { noScroll: await sh() });
+        await q.evaluate(() => StoneGarden.start()); await q.waitForTimeout(250);
+        const game = Object.assign(await look(q), { noScroll: await sh() });
+        delete menu.all; delete game.all;
+        seen[off ? "off" : "on"] = { menu, game, errs: q.errs.length };
+        await q.close();
+      }
+      const ok = (r) => !r.missing && r.fixed === "absolute" && r.placed && r.z === "-1" && r.events === "none" && r.hidden === "true" && r.iso === "isolate" && r.through && r.parts === 8 && r.inside && r.onWriting.length === 0 && r.noScroll === true;
+      check("stone-garden, " + label + ": the bamboo water spout stands in the moss across the bed from the name board, under everything, clear of the bed, the words and the buttons, taking no clicks, adding no scroll, on the menu and in a game, with Visual FX on and off",
+        ["on", "off"].every((k) => ok(seen[k].menu) && ok(seen[k].game) && seen[k].errs === 0), seen);
+      await c.close();
+    }
+    const sc = await lib.newContext(browser);
+    let q = await lib.open(sc, base, "games/stone-garden/", fxAt(false));
+    const onMenu = await moves(q);
+    await q.evaluate(() => { document.querySelector('#pick-foe button[data-v="friend"]').click(); StoneGarden.start(); }); await q.waitForTimeout(250);
+    const inGame = await moves(q);
+    await q.keyboard.press("p");
+    await q.waitForFunction(() => document.body.classList.contains("spout-held"), null, { timeout: 5000 }).catch(() => {});
+    const held = await still(q);
+    await q.keyboard.press("p");
+    await q.waitForFunction(() => !document.body.classList.contains("spout-held"), null, { timeout: 5000 }).catch(() => {});
+    const again = await moves(q);
+    check("stone-garden, Visual FX on: the water spout fills and tips, on the menu and in a game; a pause holds it where it is, and it goes on after",
+      onMenu.moved && inGame.moved && held.still && again.moved, { onMenu, inGame, held, again });
+    // FX turned off on the way: judged by its own clock, read in the same
+    // moment the switch is pressed (a busy machine may let it go on a little
+    // before the pause lands, but never back)
+    const before = await q.evaluate((parts) => { const t = new Function("return " + parts)()().map((e) => e.getAnimations()[0].currentTime); document.querySelector(".rm-toggle").click(); return t; }, parts.toString());
+    const stopped = await still(q);
+    await q.evaluate(() => document.querySelector(".rm-toggle").click());
+    const on = await moves(q);
+    check("stone-garden, Visual FX turned off on the way: the water spout stops where it is, no jump; on again it goes on",
+      before.length === 3 && before.every((t, k) => t > 300 && stopped.t[k] >= t && stopped.t[k] < t + 3000) && stopped.still && on.moved, { before, stopped, on });
+    // (one bare place left, which black alone can take: the garden is full)
+    await q.evaluate(() => { const b = new Array(64).fill(1); for (let i = 0; i < 20; i++) b[i] = -1; b[63] = 0; b[62] = -1; b[55] = -1; b[54] = -1; StoneGarden.setBoard(b, 1); StoneGarden.play(63); });
+    await q.waitForFunction(() => !document.getElementById("over").hidden, null, { timeout: 15000 }).catch(() => {});
+    const over = await q.evaluate(() => !document.getElementById("over").hidden);
+    const atEnd = await moves(q);
+    check("stone-garden, Visual FX on: on the end card the water spout goes on", over && atEnd.moved, { over, atEnd });
+    check("stone-garden (water spout): no page errors", q.errs.length === 0, q.errs);
+    await q.close();
+    q = await lib.open(sc, base, "games/stone-garden/", fxAt(true));
+    const off = await still(q);
+    check("stone-garden, Visual FX off: the water spout stands still where it starts, part filled (its open end still up)",
+      off.still && off.t.every((t) => t === 0) && off.deg > 5 && off.deg < 18, off);
+    await q.close();
+    await sc.close();
+  }
 };
