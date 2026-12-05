@@ -32,6 +32,30 @@ body {
 }
 .wrap { width: 100%; max-width: 500px; margin: 0 auto; flex: 1; display: flex; flex-direction: column; }
 
+/* ---- the lamp over the table ----------------------------------------------
+   A lamp hangs on a long flex over the table, and its pool of warm light
+   lies on the dark wood round the board (on top of the glow the room
+   already has from above). With Visual FX on the lamp sways a little, so
+   its pool swings gently from side to side and back (a swing each way every
+   5.5 s), on the menu, in a run and on the end card; held while a run is
+   paused. With FX off the lamp hangs still, its pool in the middle. A layer
+   of its own on the table under everything, taking no clicks. */
+body { isolation: isolate; }
+.lamplight { position: fixed; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; }
+.lamplight i {
+  position: absolute; left: 50%; top: 34%; width: 1100px; height: 820px; margin: -410px 0 0 -550px; display: block;
+  background: radial-gradient(closest-side, rgba(255, 196, 120, 0.15), rgba(255, 186, 110, 0.08) 45%, rgba(255, 180, 100, 0) 100%);
+  /* (!important, and more particular than motion-toggle.js's FX-off rule,
+     which would end the swing at once and send the pool to one side: here FX
+     off holds it where it is; it starts at the middle of a swing) */
+  animation: sp-sway 5.5s ease-in-out -2.75s infinite alternate paused !important;
+}
+html.fx-on body:not(.paused) .lamplight i { animation-play-state: running !important; }
+@keyframes sp-sway {
+  from { transform: translateX(min(-9vw, -38px)) rotate(-3deg); }
+  to { transform: translateX(max(9vw, 38px)) rotate(3deg); }
+}
+
 /* ---- title: the name spelled in tiles ------------------------------------ */
 header.top { text-align: center; margin: 0.5rem 0 0.2rem; }
 .title { display: flex; justify-content: center; gap: 5px; margin: 0; }

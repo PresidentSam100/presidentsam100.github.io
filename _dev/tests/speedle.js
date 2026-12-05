@@ -186,4 +186,93 @@ module.exports = async ({ browser, base, check, lib }) => {
     check("speedle (brand), " + label + ": no page errors", errs.length === 0, errs);
     await c.close();
   }
+
+  // ---- the lamp over the table: its pool of warm light on the dark wood, a
+  // layer of its own under everything, taking no clicks, adding no scroll,
+  // there with Visual FX on and off. With FX on the lamp sways and its pool
+  // swings from side to side, on the menu, in a run and on the end card; a
+  // paused run holds it where it is and it swings again after; turned off on
+  // the way it stops where it is (its own clock kept, never sent back); with
+  // FX off from the start the lamp hangs still, its pool in the middle.
+  {
+    const { devices } = require("@playwright/test");
+    const fxAt = (off, more) => ({ before: async (pg) => {
+      await pg.addInitScript((off) => { try { localStorage.setItem("reduceMotion:speedle", off ? "1" : "0"); } catch (e) {} }, off);
+      if (more) await more(pg);
+    } });
+    const look = (q) => q.evaluate(() => {
+      const s = document.querySelector(".lamplight"), i = s && s.querySelector("i");
+      if (!i) return { missing: true };
+      const cs = getComputedStyle(s), a = i.getAnimations()[0], b = i.getBoundingClientRect();
+      const through = [[4, innerHeight - 4], [innerWidth / 2, innerHeight / 2], [innerWidth - 4, 60]].every(([x, y]) => { const e = document.elementFromPoint(x, y); return !e || !s.contains(e); });
+      return { fixed: cs.position, z: cs.zIndex, events: cs.pointerEvents, hidden: s.getAttribute("aria-hidden"), iso: getComputedStyle(document.body).isolation,
+        painted: getComputedStyle(i).backgroundImage.startsWith("radial-gradient("), through,
+        // (the pool's middle, against the window's)
+        mid: +((b.left + b.width / 2) - innerWidth / 2).toFixed(2),
+        t: a ? a.currentTime : null, x: +new DOMMatrix(getComputedStyle(i).transform).m41.toFixed(2), playing: !!a && a.playState === "running" };
+    });
+    const moves = async (q) => {
+      const a = await look(q);
+      await q.waitForFunction((t) => { const i = document.querySelector(".lamplight i"), x = i && i.getAnimations()[0]; return !!x && x.currentTime > t + 600; }, a.t || 0, { timeout: 6000, polling: 100 }).catch(() => {});
+      const b = await look(q);
+      return { a: { t: a.t, x: a.x }, b: { t: b.t, x: b.x }, moved: !a.missing && b.t > a.t + 600 && b.x !== a.x && b.playing };
+    };
+    const still = async (q) => {
+      await q.waitForFunction(() => { const i = document.querySelector(".lamplight i"); return !!i && i.getAnimations().every((x) => x.playState !== "running" && !x.pending); }, null, { timeout: 5000 }).catch(() => {});
+      const a = await look(q); await q.waitForTimeout(700); const b = await look(q);
+      return { a: { t: a.t, x: a.x }, b: { t: b.t, x: b.x, mid: b.mid }, still: !a.missing && a.t === b.t && a.x === b.x && !b.playing };
+    };
+    const touch = (w, h) => ({ viewport: { width: w, height: h }, isMobile: true, hasTouch: true });
+    for (const [label, opts] of [["1280x900", {}], ["1366x657", { viewport: { width: 1366, height: 657 } }], ["1280x600", { viewport: { width: 1280, height: 600 } }],
+      ["1707x890 at 1.5", { viewport: { width: 1707, height: 890 }, deviceScaleFactor: 1.5 }], ["Pixel 7", devices["Pixel 7"]], ["320x568", touch(320, 568)], ["sideways 844x390", touch(844, 390)]]) {
+      const c = await lib.newContext(browser, opts);
+      const seen = {};
+      for (const off of [false, true]) {
+        const q = await lib.open(c, base, "games/speedle/", fxAt(off));
+        const sh = () => q.evaluate(() => { const s = document.querySelector(".lamplight"); if (!s) return null; const ov = document.getElementById("overlay"); const sz = () => [document.documentElement.scrollWidth, document.documentElement.scrollHeight, ov.scrollWidth, ov.scrollHeight].join(); const a = sz(); s.style.display = "none"; const b = sz(); s.style.display = ""; return a === b; });
+        const menu = Object.assign(await look(q), { noScroll: await sh() });
+        await q.keyboard.press("1"); await q.keyboard.press("Enter"); await q.waitForTimeout(200);
+        const run = Object.assign(await look(q), { noScroll: await sh() });
+        seen[off ? "off" : "on"] = { menu, run, errs: q.errs.length };
+        await q.close();
+      }
+      const ok = (r) => !r.missing && r.fixed === "fixed" && r.z === "-1" && r.events === "none" && r.hidden === "true" && r.iso === "isolate" && r.painted && r.through && r.noScroll === true;
+      check("speedle, " + label + ": the lamp's pool of light lies on the table under everything, taking no clicks, adding no scroll, on the menu and in a run, with Visual FX on and off",
+        ["on", "off"].every((k) => ok(seen[k].menu) && ok(seen[k].run) && seen[k].errs === 0), seen);
+      await c.close();
+    }
+    const HOOKED = (pg) => lib.injectScript(pg, "games/speedle/game.js", [HOOK]);
+    const sc = await lib.newContext(browser);
+    let q = await lib.open(sc, base, "games/speedle/", fxAt(false, HOOKED));
+    const onMenu = await moves(q);
+    await q.keyboard.press("1"); await q.keyboard.press("Enter"); await q.waitForTimeout(200);
+    const inRun = await moves(q);
+    await q.keyboard.press("\\");
+    await q.waitForFunction(() => document.body.classList.contains("paused"), null, { timeout: 5000 }).catch(() => {});
+    const held = await still(q);
+    await q.keyboard.press("\\");
+    await q.waitForFunction(() => !document.body.classList.contains("paused"), null, { timeout: 5000 }).catch(() => {});
+    const again = await moves(q);
+    check("speedle, Visual FX on: the lamp's pool swings on the menu and in a run; a paused run holds it where it is, and it swings again after",
+      onMenu.moved && inRun.moved && held.still && again.moved, { onMenu, inRun, held, again });
+    // FX turned off on the way: judged by the pool's own clock, read in the
+    // same moment the switch is pressed (a busy machine may let it swing on a
+    // little before the pause lands, but never back)
+    const before = await q.evaluate(() => { const i = document.querySelector(".lamplight i"), a = i && i.getAnimations()[0]; const t = a ? a.currentTime : null; document.querySelector(".rm-toggle").click(); return t; });
+    const stopped = await still(q);
+    await q.evaluate(() => document.querySelector(".rm-toggle").click());
+    const on = await moves(q);
+    check("speedle, Visual FX turned off on the way: the lamp's pool stops where it is, no jump; on again it swings on",
+      before > 300 && stopped.b.t >= before && stopped.b.t < before + 3000 && stopped.still && on.moved, { before, stopped, on });
+    await q.evaluate(() => __speedle.end()); await q.waitForTimeout(150);
+    const atEnd = await moves(q);
+    check("speedle, Visual FX on: on the end card the lamp's pool swings on", atEnd.moved, atEnd);
+    check("speedle (lamp): no page errors", q.errs.length === 0, q.errs);
+    await q.close();
+    q = await lib.open(sc, base, "games/speedle/", fxAt(true));
+    const off = await still(q);
+    check("speedle, Visual FX off: the lamp hangs still, its pool in the middle of the window", off.still && off.b.t === 0 && Math.abs(off.b.mid) < 1, off);
+    await q.close();
+    await sc.close();
+  }
 };
