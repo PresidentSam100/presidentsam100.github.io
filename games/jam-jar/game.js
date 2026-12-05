@@ -1762,7 +1762,8 @@
 
   // ---- pause + loop ------------------------------------------------------------
   var P = window.GameShell
-    ? GameShell.pausable({ canPause: function () { return state === "play"; }, restart: function () { reset(); }, menu: toMenu })   // (on the card: an empty jar again at the same pace, or the menu)
+    ? GameShell.pausable({ canPause: function () { return state === "play"; }, restart: function () { reset(); }, menu: toMenu,   // (on the card: an empty jar again at the same pace, or the menu)
+        onChange: function (on) { document.body.classList.toggle("jj-held", on); } })   // (the bee on the shelf holds too, styles.css)
     : { isPaused: function () { return false; } };
   // Until the first fruit drops there's nothing to lose, so leaving asks
   // first only once a fruit is in the jar (paused included), pausing through

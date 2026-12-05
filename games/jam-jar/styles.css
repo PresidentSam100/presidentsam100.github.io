@@ -19,7 +19,55 @@ body {
   justify-content: center;
   padding: 56px 10px 16px;   /* (the top clear of the corner buttons: on a short laptop screen the panels rise to it) */
   min-height: 100dvh;
+  isolation: isolate;   /* (so the bee, a layer of its own, flies over the shelf under everything) */
 }
+
+/* A bee on the pantry shelf, drawn by the jam: it drifts lazily round the
+   jar and its panels, a wide loop over the shelf that wanders a little from
+   one round to the next (its sideways and its up-and-down swings take
+   different times), bobbing as it goes, its wings a blur, turning to face
+   the way it flies. Under everything (it passes behind the jar and the
+   panels, never over a fruit), taking no clicks. With Visual FX on it flies,
+   on the menu, in play and on the result card, held while a jar is paused
+   (body.jj-held, game.js); with FX off it hangs where it starts, over the
+   top of the jar. Its loop: round the middle of the jar and the panels (the
+   jar's width, --jar-w, with the two panel columns), kept on the screen. */
+.bee-way {
+  position: fixed; inset: 0; z-index: -1; pointer-events: none; overflow: hidden;
+  --rx: min(calc(var(--jar-w) / 2 + 194px), calc(50vw - 24px));
+  --ry: min(calc(var(--jar-w) * 2 / 3 + 30px), calc(50vh - 16px));
+}
+/* (vs CPU the row of jars is wider: the loop goes out near the screen's edges) */
+body[data-foe="cpu"] .bee-way { --rx: calc(50vw - 30px); }
+.bee-way b { position: absolute; left: 0; top: 0; }
+.bee-way .bee-x { left: 50%; top: calc(50% + 20px); }
+.bee-way .bee {
+  position: absolute; left: -12px; top: -9px; width: 24px; height: 18px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 18'%3E%3Cpath d='M3 11.5l-2.6.9 2.5 1' fill='%233b2412'/%3E%3Cellipse cx='11' cy='12' rx='8.4' ry='5.4' fill='%23f2c12e'/%3E%3Cpath d='M7.6 6.9c-1.3 3-1.3 7.2 0 10.2h2.6c-1.2-3-1.2-7.2 0-10.2zM12.6 6.7c-1.2 3.1-1.2 7.5 0 10.6h2.4c-1.1-3.1-1.1-7.5 0-10.6z' fill='%233b2412'/%3E%3Ccircle cx='19.6' cy='11.4' r='3.2' fill='%233b2412'/%3E%3Ccircle cx='20.8' cy='10.6' r='.8' fill='%23fff3df'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
+  filter: drop-shadow(0 3px 2px rgba(60, 30, 8, 0.35));
+}
+.bee-way .wings {
+  position: absolute; left: 6px; top: -3px; width: 13px; height: 11px; transform-origin: 50% 100%;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 13 11'%3E%3Cellipse cx='4.4' cy='5' rx='3.6' ry='4.8' transform='rotate(-24 4.4 5)' fill='%23fffaf0' fill-opacity='.78' stroke='%238f5a2b' stroke-opacity='.35' stroke-width='.6'/%3E%3Cellipse cx='8.8' cy='5.4' rx='3' ry='4.2' transform='rotate(22 8.8 5.4)' fill='%23fffaf0' fill-opacity='.7' stroke='%238f5a2b' stroke-opacity='.35' stroke-width='.6'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
+}
+/* (!important, and more particular than motion-toggle.js's FX-off rule,
+   which would end the flight at once and drop the bee back to its start:
+   here FX off holds it where it is. The sideways swing starts halfway, the
+   up-and-down at the top: the bee starts over the jar's top, flying right) */
+.bee-way .bee-x { animation: jj-bee-x 13s ease-in-out -6.5s infinite alternate paused !important; }
+.bee-way .bee-y { animation: jj-bee-y 11.2s ease-in-out infinite alternate paused !important; }
+.bee-way .bee-bob { animation: jj-bee-bob-x 2.3s ease-in-out -1.1s infinite alternate paused, jj-bee-bob-y 1.15s ease-in-out infinite alternate paused !important; }
+.bee-way .bee { animation: jj-bee-face 26s linear -6.5s infinite paused !important; }
+.bee-way .wings { animation: jj-bee-wings 0.09s linear infinite alternate paused !important; }
+html.fx-on body:not(.jj-held) .bee-way b, html.fx-on body:not(.jj-held) .bee-way i { animation-play-state: running !important; }
+@keyframes jj-bee-x { from { transform: translateX(calc(var(--rx) * -1)); } to { transform: translateX(var(--rx)); } }
+@keyframes jj-bee-y { from { transform: translateY(calc(var(--ry) * -1)); } to { transform: translateY(var(--ry)); } }
+@keyframes jj-bee-bob-x { from { translate: -9px 0; } to { translate: 9px 0; } }
+@keyframes jj-bee-bob-y { from { transform: translateY(-6px); } to { transform: translateY(6px); } }
+/* (facing right on the way right, left on the way back: the sideways swing's
+   round, there and back) */
+@keyframes jj-bee-face { 0%, 49.9% { scale: 1 1; } 50%, 99.9% { scale: -1 1; } 100% { scale: 1 1; } }
+@keyframes jj-bee-wings { from { scale: 1 1; } to { scale: 1 0.45; } }
 
 #wrap {
   display: flex;

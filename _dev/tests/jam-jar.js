@@ -1247,4 +1247,103 @@ module.exports = async ({ browser, base, check, lib }) => {
       await q.close(); await c.close();
     }
   }
+
+  // ---- a bee on the shelf, drawn by the jam: it drifts lazily round the jar
+  // and its panels, a layer of its own under everything (it passes behind
+  // the jar, never over a fruit), taking no clicks, adding no scroll; on a
+  // laptop it shows from the first moment, over the top of the jar. With
+  // Visual FX on it flies, on the menu and in play; a paused jar holds it
+  // where it is, and it flies again on resume (and after the pause card's
+  // Menu); turned off on the way it stops where it is (its own clock kept,
+  // never sent back); with FX off from the start it hangs still.
+  {
+    const { devices } = require("@playwright/test");
+    const touch = (w, h) => ({ viewport: { width: w, height: h }, isMobile: true, hasTouch: true });
+    const fxAt = (off) => ({ before: (pg) => pg.addInitScript((off) => { try { localStorage.setItem("reduceMotion:jam-jar", off ? "1" : "0"); } catch (e) {} }, off) });
+    // the layer's look, and the bee's flight: its sideways swing's own clock, and where it is
+    const look = (q) => q.evaluate(() => {
+      const s = document.querySelector(".bee-way"), bee = s && s.querySelector(".bee");
+      if (!bee) return { missing: true };
+      const cs = getComputedStyle(s), a = s.querySelector(".bee-x").getAnimations().find((x) => x.animationName === "jj-bee-x"), r = bee.getBoundingClientRect();
+      const all = s.getAnimations({ subtree: true });
+      return { fixed: cs.position, z: cs.zIndex, events: cs.pointerEvents, iso: getComputedStyle(document.body).isolation,
+        painted: getComputedStyle(bee).backgroundImage.startsWith('url("data:image/svg+xml') && getComputedStyle(s.querySelector(".wings")).backgroundImage.startsWith('url("data:image/svg+xml'),
+        t: a ? a.currentTime : null, x: +(r.left + r.width / 2).toFixed(1), y: +(r.top + r.height / 2).toFixed(1), anims: all.length, playing: all.filter((x) => x.playState === "running").length };
+    });
+    const after = (q, t) => q.waitForFunction((t) => { const b = document.querySelector(".bee-way .bee-x"), x = b && b.getAnimations()[0]; return !!x && x.currentTime > t + 400; }, t || 0, { timeout: 6000, polling: 100 }).catch(() => {});
+    const moves = async (q) => {
+      const a = await look(q); await after(q, a.t); const b = await look(q);
+      return { a: { t: a.t, x: a.x, y: a.y }, b: { t: b.t, x: b.x, y: b.y }, playing: b.playing, moved: !a.missing && b.t > a.t + 400 && (b.x !== a.x || b.y !== a.y) && b.playing === 6 };
+    };
+    const still = async (q) => {
+      await q.waitForFunction(() => { const s = document.querySelector(".bee-way"); return !!s && s.getAnimations({ subtree: true }).every((x) => x.playState !== "running" && !x.pending); }, null, { timeout: 5000 }).catch(() => {});
+      const a = await look(q); await q.waitForTimeout(700); const b = await look(q);
+      return { a: { t: a.t, x: a.x, y: a.y }, b: { t: b.t, x: b.x, y: b.y }, still: !a.missing && a.t === b.t && a.x === b.x && a.y === b.y && b.playing === 0 && b.anims === 6 };
+    };
+    for (const [label, opts, laptop] of [["1280x900", {}, true], ["1366x657", { viewport: { width: 1366, height: 657 } }, true], ["1280x600", { viewport: { width: 1280, height: 600 } }, true],
+      ["1707x890", { viewport: { width: 1707, height: 890 }, deviceScaleFactor: 1.5 }, true], ["Pixel 7", devices["Pixel 7"]], ["phone 320x568", touch(320, 568)], ["sideways 844x390", touch(844, 390)]]) {
+      const c = await lib.newContext(browser, opts);
+      const seen = {};
+      for (const off of [false, true]) {
+        const q = await lib.open(c, base, "games/jam-jar/", fxAt(off));
+        await q.evaluate(() => __game.start("simmer")); await q.waitForTimeout(200);
+        const r = await look(q);
+        // (nothing to scroll that wasn't there without it; a press lands on the shelf, never the bee;
+        // on a laptop the bee shows, on the screen and clear of the jar, the panels and the corner buttons)
+        const m = await q.evaluate(() => {
+          const s = document.querySelector(".bee-way"); if (!s) return null;
+          const a = document.documentElement.scrollHeight, w = document.documentElement.scrollWidth; s.style.display = "none"; const b = document.documentElement.scrollHeight, v = document.documentElement.scrollWidth; s.style.display = "";
+          const covers = ["#game", ".panel", "#cpu", ".nav-back-games", ".gs-corner"].flatMap((k) => [...document.querySelectorAll(k)]).filter((e) => e.offsetWidth).map((e) => e.getBoundingClientRect());
+          const r = s.querySelector(".bee").getBoundingClientRect();
+          const shows = r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight && !covers.some((o) => r.left < o.right && o.left < r.right && r.top < o.bottom && o.top < r.bottom);
+          const h = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+          return { noScroll: a === b && w === v, shows, through: !h || !s.contains(h) };
+        });
+        seen[off ? "off" : "on"] = Object.assign(r, m, { errs: q.errs.length });
+        await q.close();
+      }
+      const ok = (r) => !r.missing && r.fixed === "fixed" && r.z === "-1" && r.events === "none" && r.iso === "isolate" && r.painted && r.noScroll === true && r.through && r.errs === 0;
+      check("jam-jar, " + label + ": a bee drifts round the jar under everything, taking no clicks, adding no scroll" + (laptop ? ", over the top of the jar from the first moment" : "") + ", with Visual FX on and off",
+        ok(seen.on) && ok(seen.off) && (!laptop || seen.off.shows), seen);
+      await c.close();
+    }
+    const sc = await lib.newContext(browser);
+    let q = await lib.open(sc, base, "games/jam-jar/", fxAt(false));
+    const onMenu = await moves(q);
+    await q.evaluate(() => __game.start("simmer")); await q.waitForTimeout(150);
+    const inPlay = await moves(q);
+    await q.keyboard.press("p");
+    await q.waitForFunction(() => document.body.classList.contains("jj-held"), null, { timeout: 5000 }).catch(() => {});
+    const held = await still(q);
+    const pausedNow = await q.evaluate(() => { const g = document.querySelector(".gs-pause:not(.gs-dialog)"); return !!g && !g.hidden; });
+    await q.keyboard.press("p");
+    await q.waitForFunction(() => !document.body.classList.contains("jj-held"), null, { timeout: 5000 }).catch(() => {});
+    const again = await moves(q);
+    // (and leaving a paused jar by the card's Menu lets it fly on the menu)
+    await q.keyboard.press("p");
+    await q.waitForFunction(() => document.body.classList.contains("jj-held"), null, { timeout: 5000 }).catch(() => {});
+    await q.evaluate(() => { const b = [...document.querySelectorAll(".gs-pause button")].find((x) => /menu/i.test(x.textContent)); if (b) b.click(); });
+    await q.waitForTimeout(200);
+    await q.evaluate(() => { const b = [...document.querySelectorAll(".gs-dialog button")].find((x) => /^\s*Quit/.test(x.textContent)); if (b) b.click(); });
+    await q.waitForFunction(() => __game.state === "menu" && !document.body.classList.contains("jj-held"), null, { timeout: 5000 }).catch(() => {});
+    const menuAfter = await moves(q);
+    check("jam-jar, Visual FX on: the bee drifts round the jar, on the menu and in play; a paused jar holds it where it is, and it flies again on resume and after the pause card's Menu",
+      onMenu.moved && inPlay.moved && pausedNow && held.still && again.moved && menuAfter.moved, { onMenu, inPlay, pausedNow, held, again, menuAfter });
+    // FX turned off on the way: judged by the bee's own clock, read in the
+    // same moment the switch is pressed (a busy machine may let it fly on a
+    // little before the pause lands, but never back)
+    const before = await q.evaluate(() => { const a = document.querySelector(".bee-way .bee-x").getAnimations()[0]; const t = a ? a.currentTime : null; document.querySelector(".rm-toggle").click(); return t; });
+    const stopped = await still(q);
+    await q.evaluate(() => document.querySelector(".rm-toggle").click());
+    const on = await moves(q);
+    check("jam-jar, Visual FX turned off on the way: the bee stops where it is, no jump; on again it flies on",
+      before > 300 && stopped.b.t >= before && stopped.b.t < before + 3000 && stopped.still && on.moved, { before, stopped, on });
+    check("jam-jar (bee): no page errors", q.errs.length === 0, q.errs);
+    await q.close();
+    q = await lib.open(sc, base, "games/jam-jar/", fxAt(true));
+    const off = await still(q);
+    check("jam-jar, Visual FX off: the bee hangs still where it starts", off.still && off.b.t === 0, off);
+    await q.close();
+    await sc.close();
+  }
 };
