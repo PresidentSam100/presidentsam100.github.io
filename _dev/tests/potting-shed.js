@@ -542,6 +542,114 @@ module.exports = async ({ browser, base, check, lib }) => {
     check("potting-shed: S. LU is pressed into every pot's body under its rim where its letters come out 8 px or more (left off on smaller pots), the same with Visual FX on and off",
       bad.length === 0 && shownSomewhere, bad.length ? { bad, seen } : seen);
   }
+
+  // ---- now and then a spider lets itself down from the rafters: drawn (the
+  // spider and its thread), on the planks clear of the shed, the tally, the
+  // tools and every button, its thread clear of the corner buttons, taking
+  // no clicks, adding no scroll, with Visual FX on and off. With FX on it
+  // moves (judged by its own clock and its sway: it waits out of sight
+  // between visits); a paused shed holds it, and it moves on after; turned
+  // off on the way it stops where it is (its clock kept, never sent back);
+  // with FX off from the start it hangs still, all the way down.
+  {
+    const { devices } = require("@playwright/test");
+    const fxAt = (off) => ({ before: (pg) => pg.addInitScript((off) => { try { localStorage.setItem("reduceMotion:potting-shed", off ? "1" : "0"); } catch (e) {} }, off) });
+    const look = (q) => q.evaluate(() => {
+      const s = document.getElementById("spider"), i = s && s.querySelector("i"), b = s && s.querySelector("b");
+      if (!b) return { missing: true };
+      const cs = getComputedStyle(s), drop = i.getAnimations().find((x) => /spider/.test(x.animationName)), anims = i.getAnimations().concat(b.getAnimations());
+      const m = new DOMMatrix(getComputedStyle(b).transform), r = b.getBoundingClientRect(), box = (e) => e.getBoundingClientRect();
+      const meet = (a, c) => a.left < c.right && c.left < a.right && a.top < c.bottom && c.top < a.bottom;
+      // the shed as drawn: its cells, centred in the canvas
+      const cv = box(document.getElementById("stage")), L = PottingShed.level(), C = PottingShed.cell();
+      const gx = cv.left + Math.round((cv.width - C * L.w) / 2), gy = cv.top + Math.round((cv.height - C * L.h) / 2);
+      const grid = { left: gx, top: gy, right: gx + C * L.w, bottom: gy + C * L.h };
+      const things = [...document.querySelectorAll("#hud, .tools button, .keys, .pad button")].filter((e) => e.getClientRects().length && getComputedStyle(e).display !== "none").map(box);
+      const buttons = [...document.querySelectorAll(".nav-back-games, .gs-corner > *")].filter((e) => e.getClientRects().length).map(box);
+      return {
+        hidden: s.hidden, painted: getComputedStyle(b).backgroundImage.startsWith('url("data:image/svg'), thread: getComputedStyle(b, "::before").height !== "auto" && parseFloat(getComputedStyle(b, "::before").height) > 100,
+        fixed: cs.position, events: cs.pointerEvents,
+        inWindow: r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight,
+        onShed: meet(r, grid), onThings: things.filter((t) => meet(r, t)).length,
+        // the thread runs from the top of the window to the spider: no corner button in its way, nor the spider on one
+        onButtons: buttons.filter((t) => (t.left < r.right && r.left < t.right && t.top < r.bottom)).length,
+        t: drop ? drop.currentTime : null, rot: +(Math.atan2(m.b, m.a) * 180 / Math.PI).toFixed(3), y: +r.top.toFixed(1),
+        playing: anims.filter((x) => x.playState === "running").length, anims: anims.length
+      };
+    });
+    const moves = async (q) => {
+      const a = await look(q);
+      await q.waitForFunction((t) => { const i = document.querySelector("#spider i"), x = i && i.getAnimations().find((y) => /spider/.test(y.animationName)); return !!x && x.currentTime > t + 400; }, a.t || 0, { timeout: 6000, polling: 100 }).catch(() => {});
+      const b = await look(q);
+      return { a: { t: a.t, rot: a.rot }, b: { t: b.t, rot: b.rot }, playing: b.playing, moved: !a.missing && b.t > a.t + 400 && b.rot !== a.rot && b.playing === 2 };
+    };
+    const still = async (q) => {
+      await q.waitForFunction(() => { const s = document.getElementById("spider"); return !!s && [...s.querySelectorAll("i, b")].every((e) => e.getAnimations().every((x) => x.playState !== "running" && !x.pending)); }, null, { timeout: 5000 }).catch(() => {});
+      const a = await look(q); await q.waitForTimeout(700); const b = await look(q);
+      return { a: { t: a.t, rot: a.rot, y: a.y }, b: { t: b.t, rot: b.rot, y: b.y }, still: !a.missing && a.t === b.t && a.rot === b.rot && a.y === b.y && b.playing === 0 && b.anims === 2 };
+    };
+    for (const [label, opts] of [["1280x900", {}], ["1366x657", { viewport: { width: 1366, height: 657 } }], ["1280x600", { viewport: { width: 1280, height: 600 } }],
+      ["1707x890 at 1.5", { viewport: { width: 1707, height: 890 }, deviceScaleFactor: 1.5 }],
+      ["Pixel 7", devices["Pixel 7"]], ["phone 320x568", { viewport: { width: 320, height: 568 }, isMobile: true, hasTouch: true }], ["sideways 844x390", { viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true }]]) {
+      const c = await lib.newContext(browser, opts);
+      const seen = {};
+      for (const off of [false, true]) {
+        const q = await open(c, fxAt(off));
+        // (in a shed: the first, and the tallest of them, where the shed leaves least room)
+        await q.evaluate(() => PottingShed.start(0));
+        await wait(q, 150);
+        const r = await look(q);
+        await q.evaluate(() => { let n = 0, h = 0; for (let k = 0; k < PottingShed.count; k++) { const l = PottingShed.level(k); if (l.h > h) { h = l.h; n = k; } } PottingShed.start(n); });
+        await wait(q, 150);
+        const tall = await look(q);
+        const sh = await q.evaluate(() => { const s = document.getElementById("spider"); if (!s) return null; const a = document.documentElement.scrollHeight, w = document.documentElement.scrollWidth; s.style.display = "none"; const b = document.documentElement.scrollHeight, v = document.documentElement.scrollWidth; s.style.display = ""; return a === b && w === v; });
+        seen[off ? "off" : "on"] = Object.assign(r, { tall: { hidden: tall.hidden, inWindow: tall.inWindow, onShed: tall.onShed, onThings: tall.onThings, onButtons: tall.onButtons }, noScroll: sh, errs: q.errs.length });
+        await q.close();
+      }
+      const placed = (r) => !r.hidden && r.inWindow && !r.onShed && r.onThings === 0 && r.onButtons === 0;
+      const ok = (r) => !r.missing && !r.hidden && r.painted && r.thread && r.fixed === "fixed" && r.events === "none" && r.noScroll === true && r.errs === 0;
+      check("potting-shed, " + label + ": a spider on its thread hangs on the planks, clear of the shed, the tally, the tools, the pad and the corner buttons (with FX off, all the way down, in the first shed and the tallest), taking no clicks, adding no scroll, with Visual FX on and off",
+        ok(seen.on) && ok(seen.off) && placed(seen.off) && placed(seen.off.tall), seen);
+      await c.close();
+    }
+    const sc = await lib.newContext(browser);
+    let q = await open(sc, fxAt(false));
+    const onMenu = await moves(q);
+    await q.evaluate(() => PottingShed.start(0));
+    const inShed = await moves(q);
+    await q.keyboard.press("p");
+    await q.waitForFunction(() => document.body.classList.contains("paused"), null, { timeout: 5000 }).catch(() => {});
+    const held = await still(q);
+    await q.keyboard.press("p");
+    await q.waitForFunction(() => !document.body.classList.contains("paused"), null, { timeout: 5000 }).catch(() => {});
+    const again = await moves(q);
+    check("potting-shed, Visual FX on: the spider moves on the menu and in a shed; a pause holds it where it is, and it moves on after",
+      onMenu.moved && inShed.moved && held.still && again.moved, { onMenu, inShed, held, again });
+    // FX turned off on the way: judged by the spider's own clock, read in the
+    // same moment the switch is pressed (a busy machine may let it move on a
+    // little before the pause lands, but never back)
+    const before = await q.evaluate(() => { const i = document.querySelector("#spider i"), a = i && i.getAnimations().find((x) => /spider/.test(x.animationName)); const t = a ? a.currentTime : null; document.querySelector(".rm-toggle").click(); return t; });
+    const stopped = await still(q);
+    await q.evaluate(() => document.querySelector(".rm-toggle").click());
+    const on = await moves(q);
+    check("potting-shed, Visual FX turned off on the way: the spider stops where it is, no jump; on again it moves on",
+      before > 300 && stopped.b.t >= before && stopped.b.t < before + 3000 && stopped.still && on.moved, { before, stopped, on });
+    await done(q, "(spider)");
+    q = await open(sc, fxAt(true));
+    const off = await still(q);
+    check("potting-shed, Visual FX off: the spider hangs still where it starts", off.still && off.b.t === 0, off);
+    // and it is drawn on the planks: in a shed, its middle changes with it hidden
+    await q.evaluate(() => PottingShed.start(0));
+    await wait(q, 150);
+    const mid = await q.evaluate(() => { const b = document.querySelector("#spider b"); if (!b) return null; const r = b.getBoundingClientRect(); return [Math.round(r.left + r.width / 2), Math.round(r.top + r.height * 0.3)]; });
+    const clip = mid && { x: mid[0] - 3, y: mid[1] - 3, width: 6, height: 6 };
+    const lit = clip && (await q.screenshot({ clip })).toString("base64");
+    await q.evaluate(() => { const s = document.getElementById("spider"); if (s) s.style.display = "none"; });
+    const bare = clip && (await q.screenshot({ clip })).toString("base64");
+    check("potting-shed, 1280x900: the spider is drawn on the planks", !!clip && lit !== bare, { mid });
+    await done(q, "(spider, FX off)");
+    await sc.close();
+  }
 };
 
 // each shed's moves (L R U D), the fewest pushes, from a solver

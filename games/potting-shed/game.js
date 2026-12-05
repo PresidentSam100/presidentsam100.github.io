@@ -71,7 +71,55 @@
       CELL = Math.floor(Math.min(VW / L.w, VH / L.h, 64));
       OX = Math.round((VW - CELL * L.w) / 2); OY = Math.round((VH - CELL * L.h) / 2);
     }
+    placeSpider();
   }
+
+  // ---- the spider (its look and its comings and goings: styles.css) ------------------------
+  // Where it hangs. On a wide screen, the same place for every shed: on the
+  // planks left of where the widest of the sheds would be drawn and right of
+  // the back button, so its thread never crosses a bench, a pot or a corner
+  // button, a third of the way down the window. Where the shed fills the
+  // width (a phone) its thread comes down the widest gap between the corner
+  // buttons (behind the tally, a packet pinned to the planks) and it hangs
+  // on the planks between the tally and this shed; where this shed leaves no
+  // room there, just under the line of buttons; smaller where the gap is
+  // narrow, and away where there's none.
+  var spider = $("spider"), SIZES = SHEDS.map(function (s) { return Engine.parse(s.map); });
+  function placeSpider() {
+    if (!spider) return;
+    var size = 22, M = 16, yard = $("yard").getBoundingClientRect(), widest = 0;
+    SIZES.concat(L ? [L] : []).forEach(function (l) { widest = Math.max(widest, Math.floor(Math.min(VW / l.w, VH / l.h, 64)) * l.w); });
+    var btns = [].slice.call(document.querySelectorAll(".nav-back-games, .gs-corner > *"))
+      .filter(function (b) { return b.getClientRects().length; }).map(function (b) { return b.getBoundingClientRect(); })
+      .sort(function (a, b) { return a.left - b.left; });
+    var back = btns.length ? btns[0].right : 0, line = btns.reduce(function (y, b) { return Math.max(y, b.bottom); }, 0);
+    var x = null, drop = 0, room = yard.left + (VW - widest) / 2 - M - (back + M);
+    if (room >= size) {
+      x = back + M + room / 2 - size / 2;
+      drop = Math.round(window.innerHeight / 3);
+    } else {
+      var best = 0, at = 0;
+      for (var i = 0; i + 1 < btns.length; i++) {
+        var gap = btns[i + 1].left - btns[i].right;
+        if (gap > best) { best = gap; at = btns[i].right; }
+      }
+      if (best < 22 + 12) size = 16;
+      if (best >= size + 8) {
+        x = at + best / 2 - size / 2;
+        var hud = $("hud"), shown = !hud.hidden && hud.getBoundingClientRect();
+        var over = shown ? shown.bottom : line, floor = yard.top + (L ? OY : 0);
+        drop = floor - over >= size + 16 ? Math.round(over + (floor - over - size) / 2) : Math.round(Math.min(line + 6, (shown ? shown.top : yard.top) - size - 4));
+      }
+    }
+    spider.hidden = x == null;
+    if (x == null) return;
+    spider.style.setProperty("--x", Math.round(x) + "px");
+    spider.style.setProperty("--drop", drop + "px");
+    spider.style.setProperty("--s", size + "px");
+  }
+  // (the corner buttons come once the page has loaded, and take their width from the font)
+  window.addEventListener("load", placeSpider);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(placeSpider, function () {});
 
   // ---- sound -----------------------------------------------------------------------------
   var actx = null;

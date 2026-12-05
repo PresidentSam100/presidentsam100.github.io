@@ -38,6 +38,37 @@ body {
 }
 .nav-back-games:hover { filter: brightness(1.1); }
 
+/* ---- the spider -------------------------------------------------------------
+   Now and then a small spider lets itself down on its thread from the
+   rafters above the window, hangs a while turning a little, and climbs back
+   up out of sight: down in about five seconds with a stop on the way, five
+   seconds hanging, four back up, then a while away (26 s in all). It hangs
+   on the planks beside the shed, never over a bench, a pot or a button
+   (game.js finds it the place, --x, and how far down it comes, --drop:
+   where the shed fills the width, a phone, only a little way, between the
+   corner buttons). With Visual FX on it moves; held while a shed is paused;
+   with FX off it hangs still where it is (from the start, all the way down). */
+.spider { position: fixed; left: 0; top: 0; --s: 22px; width: var(--s); height: calc(var(--s) * 10 / 11); pointer-events: none; opacity: 0.85; --x: -60px; --drop: 120px; transform: translateX(var(--x)); }
+.spider[hidden] { display: none; }
+.spider i, .spider b { position: absolute; inset: 0; }
+/* (!important, and more particular than motion-toggle.js's FX-off rule,
+   which would end the climb at once and snap the spider out of sight: here
+   FX off holds it where it is) */
+.spider i { animation: ps-spider 26s ease-in-out -11.4s infinite paused !important; }
+/* (it sways a little on its thread, about the rafter it hangs from) */
+.spider b { transform-origin: 50% calc(-1 * var(--drop)); animation: ps-dangle 3.2s ease-in-out -1s infinite alternate paused !important; }
+html.fx-on body:not(.paused) .spider i, html.fx-on body:not(.paused) .spider b { animation-play-state: running !important; }
+/* its thread, up out of the window; the spider itself, head down */
+.spider b::before { content: ""; position: absolute; left: 50%; bottom: 88%; width: 1px; height: 100vh; background: rgba(90, 78, 60, 0.5); }
+.spider b { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 20'%3E%3Cg fill='none' stroke='%233b2f25' stroke-width='1.1' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 10.5 L4 8 L1 4 M9 12 L3 11 L0.6 8.6 M9 13.4 L3 15 L1 18 M9.6 14.4 L5.4 18 L4.6 19.6 M13 10.5 L18 8 L21 4 M13 12 L19 11 L21.4 8.6 M13 13.4 L19 15 L21 18 M12.4 14.4 L16.6 18 L17.4 19.6'/%3E%3C/g%3E%3Cellipse cx='11' cy='6.2' rx='4.1' ry='5' fill='%233b2f25'/%3E%3Cellipse cx='10' cy='4.8' rx='1.4' ry='2' fill='%23685646'/%3E%3Ccircle cx='11' cy='13' r='2.6' fill='%233b2f25'/%3E%3C/svg%3E") center / contain no-repeat; }
+@keyframes ps-spider {
+  0% { transform: translateY(-48px); }
+  16%, 21% { transform: translateY(calc(var(--drop) * 0.55)); }
+  34%, 54% { transform: translateY(var(--drop)); }
+  70%, 100% { transform: translateY(-48px); }
+}
+@keyframes ps-dangle { from { transform: rotate(-1.2deg); } to { transform: rotate(1.2deg); } }
+
 .shed { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; padding: 60px 14px 12px; gap: 10px; }
 .hud {
   display: flex; gap: 16px; align-items: center; justify-content: center; flex-wrap: wrap;
