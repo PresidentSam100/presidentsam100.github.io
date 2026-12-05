@@ -31,6 +31,26 @@ body {
 a { color: var(--hazard); text-decoration: none; }
 .wrap { width: 100%; max-width: 940px; }
 
+/* ---- battle stations ------------------------------------------------------
+   The ship is at battle stations: a red lamp above the plotting room casts
+   its light down over the deck plate, strongest at the top and fading down
+   the plate, and with Visual FX on it pulses slowly, brightening and dimming
+   (every 4.2 s), at setup, in battle and on the end card; held while a
+   battle is paused. With FX off it holds still, half lit. A layer of its own
+   on the plate under everything, taking no clicks. */
+body { isolation: isolate; }
+.alarm { position: fixed; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; }
+.alarm i {
+  position: absolute; inset: 0; display: block;
+  background: radial-gradient(ellipse 80% 70% at 50% -8%, rgba(255, 46, 34, 0.25), rgba(255, 46, 34, 0.1) 45%, rgba(255, 46, 34, 0) 78%);
+  /* (!important, and more particular than motion-toggle.js's FX-off rule,
+     which would end the pulse at once and snap the light back: here FX off
+     holds it where it is) */
+  animation: sv-alarm 4.2s ease-in-out -1.05s infinite paused !important;
+}
+html.fx-on:not(.sv-paused) .alarm i { animation-play-state: running !important; }
+@keyframes sv-alarm { 0%, 100% { opacity: 0.28; } 50% { opacity: 1; } }
+
 header.top { position: relative; text-align: center; margin: 0.4rem 0 0.7rem; }
 header.top h1 {
   font-family: "Black Ops One", "Barlow Condensed", sans-serif; font-weight: 400; font-size: 2.3rem; letter-spacing: 0.04em;

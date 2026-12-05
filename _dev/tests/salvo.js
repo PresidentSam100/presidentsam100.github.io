@@ -503,7 +503,9 @@ module.exports = async ({ browser, base, check, lib }) => {
       const rg = document.createRange(); rg.selectNodeContents(h1); const title = box(rg.getBoundingClientRect());
       const hb = head.getBoundingClientRect(), sa = getComputedStyle(head, "::after");
       const sw = parseFloat(sa.width), stripe = { l: hb.left + (hb.width - sw) / 2, r: hb.left + (hb.width + sw) / 2, t: hb.bottom - parseFloat(sa.height), b: hb.bottom };
-      const corners = [...document.querySelectorAll("body *")].filter((e) => getComputedStyle(e).position === "fixed" && e.offsetWidth > 0 && e.getBoundingClientRect().top < 80).map((e) => box(e.getBoundingClientRect()));
+      // (the corner buttons: what's fixed up there and takes a press; the
+      // battle-stations light over the whole plate is neither a button nor in the way)
+      const corners = [...document.querySelectorAll("body *")].filter((e) => getComputedStyle(e).position === "fixed" && getComputedStyle(e).pointerEvents !== "none" && e.offsetWidth > 0 && e.getBoundingClientRect().top < 80).map((e) => box(e.getBoundingClientRect()));
       const b = box(st.getBoundingClientRect());
       return { text: st.textContent.replace(/\s+/g, " ").trim(), b, vw: document.documentElement.clientWidth, size: parseFloat(getComputedStyle(st).fontSize),
         grows: hh - hh0, title: meet(b, title), stripe: meet(b, stripe), corners: corners.filter((c) => meet(b, c)).length, shown: getComputedStyle(st).visibility === "visible" && b.r - b.l > 40 };
@@ -520,5 +522,92 @@ module.exports = async ({ browser, base, check, lib }) => {
         good(setup) && good(battle), { setup, battle });
       await c.close();
     }
+  }
+
+  // ---- battle stations: a red lamp's light over the deck plate, a layer of
+  // its own under everything, taking no clicks, adding no scroll, there with
+  // Visual FX on and off. With FX on it pulses, at setup, in battle and on
+  // the end card; a paused battle holds it where it is and it pulses again
+  // after; turned off on the way it stops where it is (its own clock kept,
+  // never sent back); with FX off from the start it holds still, half lit.
+  {
+    const { devices } = require("@playwright/test");
+    const fxAt = (off, more) => ({ before: async (pg) => {
+      await pg.addInitScript((off) => { try { localStorage.setItem("reduceMotion:salvo", off ? "1" : "0"); } catch (e) {} }, off);
+      if (more) await more(pg);
+    } });
+    const look = (q) => q.evaluate(() => {
+      const s = document.querySelector(".alarm"), i = s && s.querySelector("i");
+      if (!i) return { missing: true };
+      const cs = getComputedStyle(s), a = i.getAnimations()[0];
+      // (a press on the plate, wherever the light is, lands on the page, not the light)
+      const through = [[4, innerHeight - 4], [innerWidth / 2, 2], [innerWidth - 4, innerHeight / 2]].every(([x, y]) => { const e = document.elementFromPoint(x, y); return !e || !s.contains(e); });
+      return { fixed: cs.position, z: cs.zIndex, events: cs.pointerEvents, hidden: s.getAttribute("aria-hidden"), iso: getComputedStyle(document.body).isolation,
+        painted: getComputedStyle(i).backgroundImage.startsWith("radial-gradient(") && i.offsetWidth >= innerWidth - 1 && i.offsetHeight >= innerHeight - 1,
+        through, t: a ? a.currentTime : null, o: +(+getComputedStyle(i).opacity).toFixed(4), playing: !!a && a.playState === "running" };
+    });
+    const moves = async (q) => {
+      const a = await look(q);
+      await q.waitForFunction((t) => { const i = document.querySelector(".alarm i"), x = i && i.getAnimations()[0]; return !!x && x.currentTime > t + 600; }, a.t || 0, { timeout: 6000, polling: 100 }).catch(() => {});
+      const b = await look(q);
+      return { a: { t: a.t, o: a.o }, b: { t: b.t, o: b.o }, moved: !a.missing && b.t > a.t + 600 && b.o !== a.o && b.playing };
+    };
+    const still = async (q) => {
+      await q.waitForFunction(() => { const i = document.querySelector(".alarm i"); return !!i && i.getAnimations().every((x) => x.playState !== "running" && !x.pending); }, null, { timeout: 5000 }).catch(() => {});
+      const a = await look(q); await q.waitForTimeout(700); const b = await look(q);
+      return { a: { t: a.t, o: a.o }, b: { t: b.t, o: b.o }, still: !a.missing && a.t === b.t && a.o === b.o && !b.playing };
+    };
+    const touch = (w, h) => ({ viewport: { width: w, height: h }, isMobile: true, hasTouch: true });
+    for (const [label, opts] of [["1280x900", {}], ["1366x657", { viewport: { width: 1366, height: 657 } }], ["1280x600", { viewport: { width: 1280, height: 600 } }],
+      ["1707x890 at 1.5", { viewport: { width: 1707, height: 890 }, deviceScaleFactor: 1.5 }], ["Pixel 7", devices["Pixel 7"]], ["320x568", touch(320, 568)], ["sideways 844x390", touch(844, 390)]]) {
+      const c = await lib.newContext(browser, opts);
+      const seen = {};
+      for (const off of [false, true]) {
+        const q = await lib.open(c, base, "games/salvo/", fxAt(off));
+        const r = await look(q);
+        const sh = await q.evaluate(() => { const s = document.querySelector(".alarm"); if (!s) return null; const a = document.documentElement.scrollHeight, w = document.documentElement.scrollWidth; s.style.display = "none"; const b = document.documentElement.scrollHeight, v = document.documentElement.scrollWidth; s.style.display = ""; return a === b && w === v; });
+        seen[off ? "off" : "on"] = Object.assign(r, { noScroll: sh, errs: q.errs.length });
+        await q.close();
+      }
+      const ok = (r) => !r.missing && r.fixed === "fixed" && r.z === "-1" && r.events === "none" && r.hidden === "true" && r.iso === "isolate" && r.painted && r.through && r.noScroll === true && r.errs === 0;
+      check("salvo, " + label + ": the battle-stations lamp's red light lies on the deck plate under everything, taking no clicks, adding no scroll, with Visual FX on and off",
+        ok(seen.on) && ok(seen.off), seen);
+      await c.close();
+    }
+    const sc = await lib.newContext(browser);
+    let q = await lib.open(sc, base, "games/salvo/", fxAt(false, (pg) => lib.injectScript(pg, "games/salvo/game.js", [HOOK])));
+    const atSetup = await moves(q);
+    await q.evaluate(() => { window.coinFlip = (o, cb) => cb("you"); });
+    await q.keyboard.press("a"); await q.keyboard.press("Enter");
+    await q.waitForSelector("#enemyGrid.active", { timeout: 30000 }).catch(() => {});
+    const inBattle = await moves(q);
+    await q.keyboard.press("p");
+    await q.waitForFunction(() => document.documentElement.classList.contains("sv-paused"), null, { timeout: 5000 }).catch(() => {});
+    const held = await still(q);
+    await q.keyboard.press("p");
+    await q.waitForFunction(() => !document.documentElement.classList.contains("sv-paused"), null, { timeout: 5000 }).catch(() => {});
+    const again = await moves(q);
+    check("salvo, Visual FX on: the battle-stations light pulses at setup and in battle; a paused battle holds it where it is, and it pulses again after",
+      atSetup.moved && inBattle.moved && held.still && again.moved, { atSetup, inBattle, held, again });
+    // FX turned off on the way: judged by the light's own clock, read in the
+    // same moment the switch is pressed (a busy machine may let it pulse on a
+    // little before the pause lands, but never back)
+    const before = await q.evaluate(() => { const i = document.querySelector(".alarm i"), a = i && i.getAnimations()[0]; const t = a ? a.currentTime : null; document.querySelector(".rm-toggle").click(); return t; });
+    const stopped = await still(q);
+    await q.evaluate(() => document.querySelector(".rm-toggle").click());
+    const on = await moves(q);
+    check("salvo, Visual FX turned off on the way: the battle-stations light stops where it is, no jump; on again it pulses on",
+      before > 300 && stopped.b.t >= before && stopped.b.t < before + 3000 && stopped.still && on.moved, { before, stopped, on });
+    await q.evaluate(() => __salvo.over("player"));
+    await q.waitForFunction(() => !document.getElementById("over").classList.contains("hidden"), null, { timeout: 8000 }).catch(() => {});
+    const atEnd = await moves(q);
+    check("salvo, Visual FX on: the battle-stations light pulses on under the end card", atEnd.moved, atEnd);
+    check("salvo (battle stations): no page errors", q.errs.length === 0, q.errs);
+    await q.close();
+    q = await lib.open(sc, base, "games/salvo/", fxAt(true));
+    const off = await still(q);
+    check("salvo, Visual FX off: the battle-stations light holds still where it starts, half lit", off.still && off.b.t === 0 && off.b.o > 0.4 && off.b.o < 0.9, off);
+    await q.close();
+    await sc.close();
   }
 };
