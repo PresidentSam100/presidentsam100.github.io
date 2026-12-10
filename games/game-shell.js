@@ -631,7 +631,10 @@
       var off = !ok && (typeof api.offTitle === "function" ? api.offTitle() : api.offTitle);
       btn.setAttribute("aria-label", off ? off : (p ? "Resume" : "Pause") + keyNote);
       btn.title = ok ? (p ? "Resume" : "Pause") + (label ? " (" + label + ")" : "") : off || "Pausing works during a game" + keyNote;
-      btn.style.opacity = ok ? "1" : "0.45";
+      // with nothing to pause it's dimmed by the row's styles (from
+      // aria-disabled: the face stays solid); alone in the corner, the whole
+      // button dims
+      if (!corner) btn.style.opacity = ok ? "1" : "0.45";
       btn.style.cursor = ok ? "pointer" : "default";
     }
     function build() {

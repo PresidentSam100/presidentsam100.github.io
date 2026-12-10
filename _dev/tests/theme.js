@@ -299,6 +299,97 @@ module.exports = async ({ browser, base, check, lib }) => {
     await done(p, "corner icons");
   }
 
+  // ---- a corner button that's off (Visual FX off, sound muted, nothing to
+  // pause) dims its icon, label and keycap, never itself: a dimmed button let
+  // the page behind show through its face. On every game page, opened with
+  // Visual FX off and the sound muted: each button is at full strength and
+  // what's on it at 0.72 (0.45 on a ⏸ with nothing to pause), with no bare
+  // words outside its parts (they'd miss the dimming); and over a bright
+  // layer laid under the row (magenta, then cyan), the face (its left
+  // padding, clear of the icon) shows as much of the layer off as on: the ✨
+  // and the speaker are turned on to see, and an idle ⏸ is held to the ✨'s
+  // face when on, where the two take the same fill.
+  {
+    const bad = [], seen = { pages: 0, idlePause: 0, faces: 0 };
+    const SELS = [".rm-toggle", ".mute-toggle", ".gs-pause-btn"];
+    const layer = (p, colour) => p.evaluate(([c]) => {
+      let l = document.getElementById("__under");
+      if (!l) { l = document.createElement("div"); l.id = "__under"; l.style.cssText = "position:fixed;inset:0;z-index:99998;pointer-events:none"; document.body.appendChild(l); }
+      l.style.background = c;
+    }, [colour]);
+    // the layer magenta, then cyan: how far each face's spot moved between
+    // them (0 = solid), and a spot of bare layer beside the row (it moves)
+    const through = async (p) => {
+      const where = await p.evaluate((sels) => {
+        const row = document.querySelector(".gs-corner").getBoundingClientRect();
+        return {
+          h: Math.ceil(row.bottom) + 2,
+          bare: { x: Math.round(row.left) - 5, y: Math.round(row.top + row.height / 2) },
+          spots: sels.map((sel) => {
+            const b = document.querySelector(sel);
+            if (!b) return null;
+            const r = b.getBoundingClientRect(), bw = parseFloat(getComputedStyle(b).borderLeftWidth) || 0;
+            return { x: Math.round(r.left + bw + 2), y: Math.round(r.top + r.height / 2) - 2 };
+          }),
+        };
+      }, SELS);
+      const shot = async (c) => { await layer(p, c); await p.waitForTimeout(60); return (await p.screenshot({ clip: { x: 0, y: 0, width: 1280, height: where.h } })).toString("base64"); };
+      const a = await shot("#ff00ff"), b = await shot("#00ffff");
+      return p.evaluate(async ([a, b, where]) => {
+        const load = async (s) => { const i = new Image(); i.src = "data:image/png;base64," + s; await i.decode(); const c = document.createElement("canvas"); c.width = i.width; c.height = i.height; const g = c.getContext("2d"); g.drawImage(i, 0, 0); return { w: i.width, d: g.getImageData(0, 0, i.width, i.height).data }; };
+        const A = await load(a), B = await load(b);
+        const at = (x, y) => { const k = (y * A.w + x) * 4; return Math.max(Math.abs(A.d[k] - B.d[k]), Math.abs(A.d[k + 1] - B.d[k + 1]), Math.abs(A.d[k + 2] - B.d[k + 2])); };
+        const patch = (s) => { if (!s) return null; let sum = 0, n = 0; for (let y = s.y; y < s.y + 4; y++) for (let x = s.x; x < s.x + 3; x++) { sum += at(x, y); n++; } return Math.round(sum / n); };
+        return { spots: where.spots.map(patch), bare: patch(where.bare) };
+      }, [a, b, where]);
+    };
+    for (const g of lib.gamePages()) {
+      const id = g.split("/")[0];
+      const p = await lib.open(ctx, base, "games/" + g, {
+        settle: 400,
+        before: (pg) => pg.addInitScript(([id]) => { try { localStorage.setItem("reduceMotion:" + id, "1"); localStorage.setItem("mute:" + id, "1"); } catch (e) {} }, [id]),
+      });
+      seen.pages++;
+      const parts = await p.evaluate((sels) => sels.map((sel) => {
+        const b = document.querySelector(sel);
+        if (!b) return null;
+        const off = b.getAttribute(sel === ".gs-pause-btn" ? "aria-disabled" : "aria-pressed") === "true";
+        return {
+          sel, off, row: !!b.closest(".gs-corner"), own: +getComputedStyle(b).opacity,
+          kids: [...b.children].map((c) => +(+getComputedStyle(c).opacity).toFixed(2)),
+          bare: [...b.childNodes].filter((n) => n.nodeType === 3 && n.textContent.trim()).map((n) => n.textContent),
+          gradient: getComputedStyle(b).backgroundImage !== "none",
+        };
+      }), SELS);
+      const [fx, mute, pause] = parts;
+      const wrong = [];
+      if (!fx || !fx.off || !mute || !mute.off) wrong.push("not off as seeded: " + JSON.stringify([fx && fx.off, mute && mute.off]));
+      parts.forEach((b) => {
+        if (!b) return;
+        const want = !b.off ? 1 : b.sel === ".gs-pause-btn" ? 0.45 : 0.72;
+        if (!b.row || b.own !== 1 || !b.kids.length || b.kids.some((o) => o !== want) || b.bare.length) wrong.push(b);
+      });
+      const off = await through(p);
+      await p.evaluate(() => { document.querySelector(".rm-toggle").click(); document.querySelector(".mute-toggle").click(); });
+      await p.waitForTimeout(450);
+      const on = await through(p);
+      const turned = await p.evaluate(() => [".rm-toggle", ".mute-toggle"].map((s) => document.querySelector(s).getAttribute("aria-pressed")));
+      if (turned.join() !== "false,false") wrong.push("didn't turn on: " + turned);
+      if (off.bare < 100 || on.bare < 100) wrong.push("layer not seen beside the row: " + [off.bare, on.bare]);
+      if (off.spots[0] > on.spots[0] + 3) wrong.push("✨ face shows the page when off: " + off.spots[0] + " vs " + on.spots[0] + " on");
+      if (off.spots[1] > on.spots[1] + 3) wrong.push("speaker face shows the page when muted: " + off.spots[1] + " vs " + on.spots[1] + " on");
+      if (pause && pause.off) {
+        seen.idlePause++;
+        if (!pause.gradient) { seen.faces++; if (off.spots[2] > on.spots[0] + 3) wrong.push("idle ⏸ face shows the page: " + off.spots[2] + " vs ✨ " + on.spots[0] + " on"); }
+      }
+      if (p.errs.length) wrong.push("errors: " + p.errs.join(" | "));
+      if (wrong.length) bad.push({ g, wrong });
+      await p.close();
+    }
+    check("corner buttons: off, each dims what's on it and keeps its face, on all " + seen.pages + " game pages (" + seen.idlePause + " with an idle ⏸, " + seen.faces + " of those held to the ✨)",
+      seen.pages > 40 && seen.idlePause > 15 && seen.faces > 10 && bad.length === 0, bad);
+  }
+
   // ---- a game's short writing is in its theme's face: the status line, the
   // buttons, the tallies, the line under the title (each of these was in a
   // plain face that the rest of the game didn't use). The first family named

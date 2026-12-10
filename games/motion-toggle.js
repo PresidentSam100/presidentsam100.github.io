@@ -189,6 +189,14 @@
       ".gs-corner>button>.gs-swap,.nav-back-games>.gs-back-text{position:relative;top:calc(var(--gs-cap,0) * 1em)}" +
       ".gs-corner>button>.gs-swap .gs-ico{top:calc(var(--gs-cap,0) * -1em)}" +
       ".gs-swap::after{content:attr(data-alt);visibility:hidden}" +
+      // A button that's off (Visual FX off, sound muted, nothing to pause)
+      // dims what's on it, its icon, label and keycap, and not itself: its
+      // face, border and shadow stay just as they are when it's on (a faded
+      // face let the page behind show through it), so the row matches the
+      // "← Games" link whatever is off.
+      ".gs-corner>button>*{transition:opacity .15s ease}" +
+      ".gs-corner>.rm-toggle[aria-pressed=true]>*,.gs-corner>.mute-toggle[aria-pressed=true]>*{opacity:.72}" +
+      ".gs-corner>.gs-pause-btn[aria-disabled=true]>*{opacity:.45}" +
       // The buttons' icons (✨, the speaker, ⏸ and ▶) are drawn flat, in the
       // colour of the button's own text (the game's ink): as emoji they
       // ignored every game's palette, and each phone and computer draws them
@@ -743,8 +751,8 @@
     var words = tight === 2 ? ["✨", "✨"] : tight === 1 ? ["✨ FX: on", "✨ FX: off"] : ["✨ Visual FX: on", "✨ Visual FX: off"];
     var html = swap(words[r ? 1 : 0], words[r ? 0 : 1]) +
       (window.innerWidth >= 1200 ? ' <kbd class="gs-kbd">' + key + "</kbd>" : "");
+    // (dimmed when off by the row's styles, from aria-pressed)
     if (html !== shown) { btn.innerHTML = html; shown = html; }
-    btn.style.opacity = r ? "0.72" : "1";
   }
 
   document.addEventListener("keydown", function (e) {

@@ -123,7 +123,9 @@
     var icon = corner ? corner.swap(muted ? "🔇" : "🔊", muted ? "🔊" : "🔇") : muted ? "🔇" : "🔊";
     var html = icon + (window.innerWidth >= 1200 ? ' <kbd class="gs-kbd">' + key + "</kbd>" : "");
     if (html !== shown) { btn.innerHTML = html; shown = html; }
-    btn.style.opacity = muted ? "0.72" : "1";
+    // muted, it's dimmed by the row's styles (from aria-pressed: the face
+    // stays solid); alone in the corner, the whole button dims
+    if (!corner) btn.style.opacity = muted ? "0.72" : "1";
   }
 
   document.addEventListener("keydown", function (e) {
