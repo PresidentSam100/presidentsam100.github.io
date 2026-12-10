@@ -390,6 +390,32 @@ module.exports = async ({ browser, base, check, lib }) => {
       seen.pages > 40 && seen.idlePause > 15 && seen.faces > 10 && bad.length === 0, bad);
   }
 
+  // ---- the ⏸, speaker and ✨ buttons wear the "← Games" link's face, all
+  // three alike on every game page: its fill (a gradient too: the sound and
+  // ✨ buttons took only the colour under one, often clear, and stood hollow
+  // beside a filled link and ⏸) and its weight (the ⏸ and sound buttons
+  // were always bold, the ✨ in the link's weight)
+  {
+    const bad = [];
+    let pages = 0, gradients = 0;
+    for (const g of lib.gamePages()) {
+      const p = await lib.open(ctx, base, "games/" + g, { settle: 250 });
+      pages++;
+      const r = await p.evaluate(() => {
+        const look = (e) => { const c = getComputedStyle(e); return { fill: c.backgroundColor, image: c.backgroundImage, weight: c.fontWeight }; };
+        const back = document.querySelector(".nav-back-games");
+        return { back: back && look(back), btns: [".gs-pause-btn", ".mute-toggle", ".rm-toggle"].map((s) => { const e = document.querySelector(s); return e ? Object.assign({ s }, look(e)) : null; }).filter(Boolean) };
+      });
+      if (!r.back) { bad.push({ g, wrong: "no ← Games link" }); await p.close(); continue; }
+      if (r.back.image !== "none") gradients++;
+      const wrong = r.btns.filter((b) => b.fill !== r.back.fill || b.image !== r.back.image || b.weight !== r.back.weight);
+      if (wrong.length) bad.push({ g, back: r.back, wrong });
+      await p.close();
+    }
+    check("corner buttons: the ⏸, speaker and ✨ take the ← Games link's fill, gradient and weight on all " + pages + " game pages (" + gradients + " with a gradient)",
+      pages > 40 && gradients > 3 && bad.length === 0, bad);
+  }
+
   // ---- a game's short writing is in its theme's face: the status line, the
   // buttons, the tallies, the line under the title (each of these was in a
   // plain face that the rest of the game didn't use). The first family named

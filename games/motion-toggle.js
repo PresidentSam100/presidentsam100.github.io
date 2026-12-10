@@ -775,6 +775,9 @@
       var cs = getComputedStyle(back);
       btn.style.color = cs.color;
       btn.style.background = cs.backgroundColor;
+      // (a link whose face is a gradient: the colour under it alone can be
+      // clear, which left the button hollow beside a filled link)
+      if (cs.backgroundImage && cs.backgroundImage !== "none") btn.style.backgroundImage = cs.backgroundImage;
       btn.style.border = cs.borderTopWidth + " " + cs.borderTopStyle + " " + cs.borderTopColor;
       btn.style.borderRadius = cs.borderTopLeftRadius;
       btn.style.fontFamily = cs.fontFamily;

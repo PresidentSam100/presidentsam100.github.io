@@ -648,13 +648,16 @@
       if (!corner) btn.style.cssText += "position:fixed;top:12px;right:12px;z-index:99999;font-size:13px;line-height:1;white-space:nowrap;padding:8px 11px;";
       var back = document.querySelector(".nav-back-games");
       if (back) {
-        // like the sound button: take the back link's look even when it's a gradient
+        // like the sound and ✨ buttons: take the back link's look, its
+        // gradient and weight too
         var cs = getComputedStyle(back);
         btn.style.color = cs.color;
-        btn.style.background = cs.backgroundImage && cs.backgroundImage !== "none" ? cs.backgroundImage : cs.backgroundColor;
+        btn.style.background = cs.backgroundColor;
+        if (cs.backgroundImage && cs.backgroundImage !== "none") btn.style.backgroundImage = cs.backgroundImage;
         btn.style.border = cs.borderTopWidth + " " + cs.borderTopStyle + " " + cs.borderTopColor;
         btn.style.borderRadius = cs.borderTopLeftRadius;
         btn.style.fontFamily = cs.fontFamily;
+        btn.style.fontWeight = cs.fontWeight;
         if (cs.boxShadow && cs.boxShadow !== "none") btn.style.boxShadow = cs.boxShadow;
       } else {
         btn.style.color = "#fff";

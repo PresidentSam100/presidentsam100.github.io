@@ -149,9 +149,12 @@
       var cs = getComputedStyle(back);
       btn.style.color = cs.color;
       btn.style.background = cs.backgroundColor;
+      // (its gradient too, like the ✨ and ⏸ buttons)
+      if (cs.backgroundImage && cs.backgroundImage !== "none") btn.style.backgroundImage = cs.backgroundImage;
       btn.style.border = cs.borderTopWidth + " " + cs.borderTopStyle + " " + cs.borderTopColor;
       btn.style.borderRadius = cs.borderTopLeftRadius;
       btn.style.fontFamily = cs.fontFamily;
+      btn.style.fontWeight = cs.fontWeight;
       if (cs.boxShadow && cs.boxShadow !== "none") { btn.style.boxShadow = cs.boxShadow; btn.classList.add("rm-3d"); }
     } else {
       btn.style.color = "#fff";
