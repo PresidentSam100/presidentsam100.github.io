@@ -314,6 +314,16 @@ html.fx-on body:not(.breeze-held) .curl b { animation-play-state: running !impor
 }
 #hud-round { font-size: 24px; line-height: 1.1; }
 #hud-say { font-size: 15px; color: var(--pen); min-height: 19px; }
+/* the time left for the next planet (game.js showTime): a pen line along
+   the card's foot, in its bare margin under the writing and clear of the
+   curled corners, that runs down from its right end; the red pen near the
+   end */
+#hud-time {
+  position: absolute; left: 20px; right: 20px; bottom: 2px; height: 3px; border-radius: 1.5px;
+  background: var(--ink); transform-origin: 0 50%; visibility: hidden; pointer-events: none;
+}
+#hud-time.on { visibility: visible; }
+#hud-time.hurry { background: var(--pen); }
 
 /* ---- panels: menu + report card -------------------------------------- */
 

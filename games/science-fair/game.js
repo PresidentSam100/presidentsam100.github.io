@@ -3,7 +3,8 @@
 
    Standard rules: the planets play a tune that grows one note per round;
    repeat it by clicking the cutouts or pressing their number keys. One
-   wrong planet (or a five-second stall) ends the run.
+   wrong planet (or a five-second stall) ends the run; the score card's
+   foot shows the seconds left for the next planet.
 
    Modes
      classic  the four rocky planets (pads 1-4)
@@ -398,7 +399,25 @@
   var MODES = ["classic", "grand", "daily", "quiz"];   // (in the order of their keys, 1 to 4)
   if (MODES.indexOf(mode) === -1) mode = "classic";
   var seq = [], at = 0, deadline = 0, dseq = null;
-  var IN_TIMEOUT = 5000;
+  var IN_TIMEOUT = 5000, limit = IN_TIMEOUT;
+  // the time for the next planet: given as your turn comes, and again with
+  // each planet got right
+  function giveTime() { limit = turbo ? 1500 : IN_TIMEOUT; deadline = clock + limit; }
+  // ...shown on the score card: a pen line along its foot that runs down to
+  // nothing as the time runs out (on the game's clock, so a pause holds it),
+  // ink blue, then the red pen and "hurry!" for the last two fifths. Only on
+  // your turn; each planet got right fills it again.
+  function showTime() {
+    var bar = $("hud-time"), on = state === "input";
+    var left = on ? Math.max(0, deadline - clock) / limit : 1;
+    var hurry = on && left < 0.4;
+    bar.classList.toggle("on", on);
+    bar.style.transform = "scaleX(" + left.toFixed(4) + ")";
+    if (hurry !== bar.classList.contains("hurry")) {
+      bar.classList.toggle("hurry", hurry);
+      if (on) say(hurry ? "hurry!" : "your turn!");
+    }
+  }
   var NICE = ["nice!", "yes!!", "wow!!", "A+ work!", "keep going!", "stellar!"];
 
   function active() { return mode === "classic" ? 4 : 9; }
@@ -545,7 +564,7 @@
     });
     later(420 + seq.length * step + 120, function () {
       state = "input"; at = 0;
-      deadline = clock + (turbo ? 1500 : IN_TIMEOUT);
+      giveTime();
       say("your turn!");
     });
   }
@@ -558,7 +577,7 @@
       tone(i, 200);
       shipTo(i);
       at++;
-      deadline = clock + (turbo ? 1500 : IN_TIMEOUT);
+      giveTime();
       if (at < seq.length) face("smile", 600);
       if (at === seq.length) {
         state = "between";
@@ -585,7 +604,7 @@
     clearEvts(); clearFx();
     face("gasp");                                      // (until the report card comes up)
     buzz();
-    say("uh oh…");
+    say(wrongIdx == null ? "too slow!" : "uh oh…");
     if (wrongIdx != null) {
       pads[wrongIdx].el.classList.add("wrong");
       later(900, function () { pads[wrongIdx].el.classList.remove("wrong"); });
@@ -764,6 +783,7 @@
       }
     }
     if (state === "input" && clock > deadline) miss(null);
+    showTime();
     shipStep();
   }
 

@@ -6,7 +6,8 @@
 // shows the mode's own planets: all nine, or in Classic the four rocky ones,
 // closed in on and spread across it, the others slid away, the sun still in.
 // With Visual FX on, the glide between those views keeps every thread tied.
-// The report card's grade stamp sits on none of its words, phones included.
+// Your turn's time runs down on the score card. The report card's grade
+// stamp sits on none of its words, phones included.
 module.exports = async ({ browser, base, check, lib }) => {
   const { devices } = require("@playwright/test");
   // a Classic run that misses the very first note: round 0
@@ -381,6 +382,71 @@ module.exports = async ({ browser, base, check, lib }) => {
     }
     check("science-fair: the report card's grade stamp and an A+'s star are on none of its words (title, round, notes), and the title is in the middle of the sheet (within 2px), every title and grade, on laptops (1366x657, 1280x900) and phones (430 to 320 px)",
       Object.keys(bad).length === 0, bad);
+  }
+
+  // ---- the time for the next planet, shown on the score card: hidden while
+  // the tune plays, a full line as your turn comes, running down on the
+  // game's clock (held while paused), the red pen and "hurry!" near the end,
+  // full again with each planet got right; a stall ends the run with "too
+  // slow!". A line along the card's foot, under its writing, clear of the
+  // curled corners. With Visual FX off as well: it is no decoration.
+  for (const [label, opts, off] of [["desktop", {}, false], ["desktop, Visual FX off", {}, true], ["phone", devices["Pixel 7"], false]]) {
+    const ctx = await lib.newContext(browser, opts);
+    const p = await lib.open(ctx, base, "games/science-fair/", { before: (pg) => pg.addInitScript((off) => { try { localStorage.setItem("reduceMotion:science-fair", off ? "1" : "0"); } catch (e) {} }, off) });
+    // every frame: the state, the line and the card's words
+    await p.evaluate(() => {
+      window.__tl = [];
+      const bar = document.getElementById("hud-time"), say = document.getElementById("hud-say");
+      (function rec() {
+        const cs = bar && getComputedStyle(bar), m = bar && bar.style.transform.match(/scaleX\(([\d.]+)\)/);
+        window.__tl.push({ st: ScienceFair.state(), n: ScienceFair.seq().length, clock: ScienceFair.clockNow(), shown: !!bar && cs.visibility === "visible" && bar.getClientRects().length > 0,
+          k: m ? +m[1] : null, hurry: !!bar && bar.classList.contains("hurry"), red: !!bar && cs.backgroundColor === "rgb(207, 63, 63)", say: say.textContent });
+        requestAnimationFrame(rec);
+      })();
+      ScienceFair.fast(); ScienceFair.start("classic");
+    });
+    // round 1: the one note, got right at once
+    await p.waitForFunction(() => ScienceFair.state() === "input" && ScienceFair.seq().length === 1, null, { timeout: 8000 });
+    await p.waitForTimeout(150);
+    await p.keyboard.press("p"); await p.waitForTimeout(400); await p.keyboard.press("p");
+    await p.evaluate(() => ScienceFair.press(ScienceFair.seq()[0]));
+    // round 2: the first note got right as the time runs low, then nothing more
+    await p.waitForFunction(() => ScienceFair.state() === "input" && ScienceFair.seq().length === 2, null, { timeout: 8000 });
+    const geo = await p.evaluate(() => {
+      const bar = document.getElementById("hud-time"), say = document.getElementById("hud-say"), hud = document.getElementById("hud");
+      if (!bar) return null;
+      const l = hud.querySelector(".curl.l"), r = hud.querySelector(".curl.r");
+      return { top: bar.offsetTop, under: say.offsetTop + say.offsetHeight, left: bar.offsetLeft, right: bar.offsetLeft + bar.offsetWidth, curlL: l.offsetLeft + l.offsetWidth, curlR: r.offsetLeft, bottom: bar.offsetTop + bar.offsetHeight, foot: hud.clientHeight, w: bar.offsetWidth };
+    });
+    await p.waitForFunction(() => { const b = document.getElementById("hud-time"); return !b || b.classList.contains("hurry") || ScienceFair.state() !== "input"; }, null, { timeout: 8000 });
+    await p.evaluate(() => { if (ScienceFair.state() === "input") ScienceFair.press(ScienceFair.seq()[0]); });
+    await p.waitForFunction(() => ScienceFair.state() === "over", null, { timeout: 8000 });
+    const tl = await p.evaluate(() => window.__tl);
+    const inp = tl.filter((f) => f.st === "input");
+    const firsts = tl.filter((f, i) => f.st === "input" && (i === 0 || tl[i - 1].st !== "input"));
+    // (paused: the game's clock stands still)
+    const held = inp.filter((f, i) => i > 0 && f.clock === inp[i - 1].clock && f.n === 1);
+    const r2 = inp.filter((f) => f.n === 2);
+    const refill = r2.findIndex((f, i) => i > 0 && r2[i - 1].hurry && f.k >= 0.95);
+    const says = tl.map((f) => f.say).filter((s, i, a) => i === 0 || s !== a[i - 1]);
+    const res = {
+      geo,
+      watchHidden: tl.filter((f) => f.st === "watch").every((f) => !f.shown) && tl.some((f) => f.st === "watch"),
+      fullAtTurn: firsts.length === 2 && firsts.every((f) => f.shown && f.k >= 0.95 && !f.hurry),
+      runsDown: inp.length > 10 && inp.every((f, i) => i === 0 || f.n !== inp[i - 1].n || f.clock === inp[i - 1].clock || f.k < inp[i - 1].k || f.k >= 0.95),
+      heldWhilePaused: held.length >= 5 && held.every((f, i) => i === 0 || f.k === held[i - 1].k || f.clock !== held[i - 1].clock),
+      // (the line's length is written to 4 places: one frame at 0.4000 may be either side)
+      hurry: inp.some((f) => f.hurry) && inp.every((f) => f.hurry === (f.k < 0.4) || Math.abs(f.k - 0.4) < 0.001) && inp.filter((f) => f.hurry).every((f) => f.red && f.say === "hurry!") && inp.filter((f) => !f.hurry).every((f) => !f.red && f.say === "your turn!"),
+      refill: refill > 0 && r2[refill].say === "your turn!" && !r2[refill].hurry,
+      tooSlow: says.indexOf("too slow!") > says.lastIndexOf("hurry!") && says.indexOf("uh oh…") === -1,
+      says
+    };
+    check("science-fair (" + label + "): your turn's time shows on the score card: hidden while the tune plays, full as your turn comes, running down (held while paused), red with \"hurry!\" near the end, full again with each planet got right, and a stall ends with \"too slow!\"",
+      res.watchHidden && res.fullAtTurn && res.runsDown && res.heldWhilePaused && res.hurry && res.refill && res.tooSlow, Object.assign({}, res, { held: held.length, inputFrames: inp.length }));
+    check("science-fair (" + label + "): the time's line runs along the score card's foot, under its writing, clear of its curled corners",
+      !!geo && geo.w > 60 && geo.top >= geo.under - 2 && geo.left >= geo.curlL && geo.right <= geo.curlR && geo.bottom <= geo.foot, geo);
+    check("science-fair (" + label + ", time): no page errors", p.errs.length === 0, p.errs);
+    await ctx.close();
   }
 
   // ---- the desk fan's breeze: the free corners of the papers on the board
