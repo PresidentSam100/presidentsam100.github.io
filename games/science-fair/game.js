@@ -179,6 +179,15 @@
   // be), so the threads turn with it. The cutout's size is read as it is this
   // moment (mid-glide it is on its way to p.r), so the threads keep up.
   var tieT = 0, tieTill = 0;
+  // (a cutout, its thread or its tag still on its way: a transition yet to
+  // start or still running, styles.css)
+  function gliding() {
+    return pads.some(function (p) {
+      return p.el.getAnimations && p.el.getAnimations({ subtree: true }).some(function (a) {
+        return a.transitionProperty && a.playState !== "finished" && a.playState !== "idle";
+      });
+    });
+  }
   function tie() {
     pads.forEach(function (p, i) {
       var tag = p.el.querySelector(".tag"), ties = p.el.querySelectorAll(".tie");
@@ -284,11 +293,12 @@
     });
     tie();
     // (and again every frame while a gliding change of view settles: the tags
-    // ride their cutouts, and their threads must stay tied to both)
+    // ride their cutouts, and their threads must stay tied to both. Till the
+    // glide is over, however late it began: a busy moment can hold its start)
     tieTill = performance.now() + 950;
     if (!tieT) tieT = requestAnimationFrame(function step() {
       tie();
-      tieT = performance.now() < tieTill ? requestAnimationFrame(step) : 0;
+      tieT = performance.now() < tieTill || gliding() ? requestAnimationFrame(step) : 0;
     });
 
     // foil asteroids high up between the planets

@@ -5,11 +5,11 @@
 // are far bigger than the rocky planets and hang by two strings; and the board
 // shows the mode's own planets: all nine, or in Classic the four rocky ones,
 // closed in on and spread across it, the others slid away, the sun still in.
-// With Visual FX on, the glide between those views keeps every thread tied,
-// and every planet sways about its knot, which stays where it is tied (the
-// gas giants' two threads run down from one). Your turn's time runs down on
-// the score card. The report card's grade stamp sits on none of its words,
-// phones included.
+// With Visual FX on, the glide between those views keeps every thread tied
+// (one that starts late too), and every planet sways about its knot, which
+// stays where it is tied (the gas giants' two threads run down from one).
+// Your turn's time runs down on the score card. The report card's grade
+// stamp sits on none of its words, phones included.
 module.exports = async ({ browser, base, check, lib }) => {
   const { devices } = require("@playwright/test");
   // a Classic run that misses the very first note: round 0
@@ -184,6 +184,46 @@ module.exports = async ({ browser, base, check, lib }) => {
     check("science-fair (" + label + "), Visual FX on: as the view glides to Classic and back, the tags' threads stay tied to their cutouts and the knots to the ruler or the wire, every frame",
       ok(toClassic) && ok(toGrand), { toClassic, toGrand });
     check("science-fair (" + label + ", glide): no page errors", p.errs.length === 0, p.errs);
+    await ctx.close();
+  }
+
+  // ---- and a change of view that starts late (the page busy a moment as it
+  // begins, as on a slow phone) still ends with every tag's threads tied: they
+  // are tied again every frame till the glide is over, not for a set time.
+  // (Tied for 0.95 s from the key, the threads stayed where a late glide had
+  // left them, up to 18 px off on a phone.)
+  for (const [label, opts] of [["desktop", {}], ["phone", devices["Pixel 7"]]]) {
+    const ctx = await lib.newContext(browser, opts);
+    const p = await lib.open(ctx, base, "games/science-fair/");
+    await p.evaluate(() => { if (window.RM_ON()) document.querySelector(".rm-toggle").click(); });
+    const res = {};
+    for (const [from, to] of [["2", "1"], ["1", "2"]]) {
+      await p.keyboard.press(from); await p.waitForTimeout(1500);
+      // the change of view asked for, then the page busy a moment before the glide can start
+      await p.evaluate((to) => {
+        document.dispatchEvent(new KeyboardEvent("keydown", { key: to, code: "Digit" + to, bubbles: true }));
+        const t = performance.now(); while (performance.now() - t < 300) {}
+      }, to);
+      await p.waitForTimeout(1600);
+      res[from + ">" + to] = await p.evaluate(() => {
+        const A = window.SciArt;
+        let worst = 0, at = "";
+        document.querySelectorAll("#planets .hang").forEach((h, i) => {
+          if (h.getBoundingClientRect().left > innerWidth) return;
+          const btn = h.querySelector("button.pad"), tag = h.querySelector(".tag"), ties = h.querySelectorAll(".tie");
+          const r = A.PLANETS[i].r * btn.offsetWidth / A.planetSVG(i).w, cx = h.offsetWidth / 2, cy = btn.offsetTop + btn.offsetHeight / 2;
+          const d = Math.max(4, Math.min(tag.offsetWidth / 2 - 8, r * 0.7)), edge = cy + Math.sqrt(Math.max(0, r * r - d * d)) - 3;
+          [-d, d].forEach((dx, k) => {
+            const t = ties[k], off = Math.max(Math.abs(t.offsetLeft + 0.75 - (cx + dx)), Math.abs(t.offsetTop - edge), Math.abs(t.offsetTop + t.offsetHeight - (tag.offsetTop + 3)));
+            if (off > worst) { worst = off; at = A.PLANETS[i].name; }
+          });
+        });
+        return { worst: Math.round(worst * 10) / 10, at };
+      });
+    }
+    check("science-fair (" + label + "), Visual FX on: a change of view that starts late (the page busy a moment as it begins) still ends with every tag's threads tied to its cutout and its tag",
+      Object.values(res).every((g) => g.worst <= 2), res);
+    check("science-fair (" + label + ", late glide): no page errors", p.errs.length === 0, p.errs);
     await ctx.close();
   }
 
