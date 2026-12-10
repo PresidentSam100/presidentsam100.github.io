@@ -5,9 +5,11 @@
 // are far bigger than the rocky planets and hang by two strings; and the board
 // shows the mode's own planets: all nine, or in Classic the four rocky ones,
 // closed in on and spread across it, the others slid away, the sun still in.
-// With Visual FX on, the glide between those views keeps every thread tied.
-// Your turn's time runs down on the score card. The report card's grade
-// stamp sits on none of its words, phones included.
+// With Visual FX on, the glide between those views keeps every thread tied,
+// and every planet sways about its knot, which stays where it is tied (the
+// gas giants' two threads run down from one). Your turn's time runs down on
+// the score card. The report card's grade stamp sits on none of its words,
+// phones included.
 module.exports = async ({ browser, base, check, lib }) => {
   const { devices } = require("@playwright/test");
   // a Classic run that misses the very first note: round 0
@@ -96,6 +98,7 @@ module.exports = async ({ browser, base, check, lib }) => {
             const b = r(h.querySelector("button.pad")), s = r(h.querySelector(".string")), k = h.querySelector(".knot");
             return { w: Math.round(b.width), left: Math.round(b.left), right: Math.round(b.right), bottom: Math.round(b.bottom), two: h.classList.contains("two"),
               span: Math.round(s.width), knots: getComputedStyle(k, "::before").content !== "none" && getComputedStyle(k, "::after").content !== "none" ? 2 : 1,
+              threads: h.querySelectorAll(".string line").length || 1,
               dim: h.classList.contains("dim") };
           }) };
       };
@@ -117,9 +120,9 @@ module.exports = async ({ browser, base, check, lib }) => {
       grand.sun.w >= grand.H * 0.45 && grand.sun.w > ju.w * 1.8 && grand.sun.cx > 0 && grand.sun.cy < grand.H, { sun: grand.sun, H: grand.H, jupiter: ju.w });
     check("science-fair: the planets keep their real order of size: Jupiter about twice Earth across, then Uranus, Neptune, Earth, Venus, Mars, Mercury, Pluto",
       ju.w > ea.w * 1.9 && ju.w > ur.w && ur.w >= ne.w && ne.w > ea.w && ea.w >= ve.w && ve.w > ma.w && ma.w > me.w && me.w > pl.w, grand.planets.map((q) => q.w));
-    check("science-fair: the two gas giants hang by two strings, about a radius apart; the rest by one",
-      grand.planets.every((q, i) => (i === 4 || i === 5) === q.two && q.knots === (q.two ? 2 : 1)) && Math.abs(ju.span - ju.w * 76 / 168) < ju.w * 0.12 && me.span <= 3,
-      grand.planets.map((q) => [q.two, q.knots, q.span]));
+    check("science-fair: the two gas giants hang by two strings from one knot, their feet about a radius apart; the rest by one",
+      grand.planets.every((q, i) => (i === 4 || i === 5) === q.two && q.knots === 1 && q.threads === (q.two ? 2 : 1)) && Math.abs(ju.span - ju.w * 76 / 168) < ju.w * 0.12 && me.span <= 3,
+      grand.planets.map((q) => [q.two, q.knots, q.threads, q.span]));
     check("science-fair, Grand Tour: all nine planets hang inside the frame", grand.planets.every((q) => inside(q, grand) && !q.dim), grand.planets.map((q) => [q.left, q.right]));
     check("science-fair, Classic: the board closes in on the four rocky planets (each over half as big again, spread over more than half the board), the other five slid away past its edge, the sun still in the frame and bigger",
       classic.planets.slice(0, 4).every((q, i) => inside(q, classic) && q.w > grand.planets[i].w * 1.5) &&
@@ -446,6 +449,56 @@ module.exports = async ({ browser, base, check, lib }) => {
     check("science-fair (" + label + "): the time's line runs along the score card's foot, under its writing, clear of its curled corners",
       !!geo && geo.w > 60 && geo.top >= geo.under - 2 && geo.left >= geo.curlL && geo.right <= geo.curlR && geo.bottom <= geo.foot, geo);
     check("science-fair (" + label + ", time): no page errors", p.errs.length === 0, p.errs);
+    await ctx.close();
+  }
+
+  // ---- every knot stays where it is tied as the planets sway (Visual FX
+  // on): the gas giants' two threads run down from one knot, which is the
+  // point the cutout turns about, like every other planet's. (Two knots half
+  // a radius either side rose and dipped off the ruler with every swing.)
+  for (const [label, opts] of [["desktop", {}], ["phone", devices["Pixel 7"]]]) {
+    const ctx = await lib.newContext(browser, opts);
+    const p = await lib.open(ctx, base, "games/science-fair/");
+    await p.evaluate(() => { if (window.RM_ON()) document.querySelector(".rm-toggle").click(); });
+    await p.keyboard.press("2"); await p.waitForTimeout(1300);   // Grand Tour: all nine, settled
+    const r = await p.evaluate(() => {
+      const out = [];
+      document.querySelectorAll("#planets .hang").forEach((h, i) => {
+        const k = h.querySelector(".knot"), dots = [];
+        const cs = getComputedStyle(k);
+        if (cs.backgroundColor !== "rgba(0, 0, 0, 0)" && cs.backgroundColor !== "transparent") dots.push([k.offsetLeft + k.offsetWidth / 2, k.offsetTop + k.offsetHeight / 2]);
+        ["::before", "::after"].forEach((ps) => {
+          const c = getComputedStyle(k, ps);
+          if (c.content === "none" || c.content === "normal") return;
+          const w = parseFloat(c.width), x = c.left !== "auto" ? k.offsetLeft + parseFloat(c.left) + w / 2 : k.offsetLeft + k.offsetWidth - parseFloat(c.right) - w / 2;
+          dots.push([x, k.offsetTop + parseFloat(c.top) + parseFloat(c.height) / 2]);
+        });
+        const o = getComputedStyle(h).transformOrigin.split(" ").map(parseFloat);
+        const fromPivot = Math.max(...dots.map((d) => Math.hypot(d[0] - o[0], d[1] - o[1])));
+        // zero-size probes on the knots, seen through the sway at its every turn
+        const probes = dots.map((d) => { const s = document.createElement("span"); s.style.cssText = "position:absolute;width:0;height:0;left:" + d[0] + "px;top:" + d[1] + "px"; h.appendChild(s); return s; });
+        const sway = h.getAnimations().filter((a) => a.animationName === "sway");
+        // (how far each knot strays: the spread of where it is seen)
+        const seen = probes.map(() => []);
+        let moved = 0;
+        if (sway.length) {
+          const a = sway[0], D = a.effect.getComputedTiming().duration;
+          a.pause();
+          for (let s = 0; s <= 20; s++) {
+            a.currentTime = s * D / 10;
+            probes.forEach((pr, j) => { const b = pr.getBoundingClientRect(); seen[j].push([b.left, b.top]); });
+          }
+          a.play();
+          seen.forEach((pts) => pts.forEach((u) => pts.forEach((v) => { moved = Math.max(moved, Math.hypot(u[0] - v[0], u[1] - v[1])); })));
+        }
+        probes.forEach((pr) => pr.remove());
+        out.push({ name: window.SciArt.PLANETS[i].name, dots: dots.length, fromPivot: Math.round(fromPivot * 10) / 10, moved: Math.round(moved * 100) / 100, swaying: sway.length });
+      });
+      return out;
+    });
+    check("science-fair (" + label + "), Visual FX on: every planet sways about its knot, so each knot stays where it is tied on the ruler or the wire (the gas giants' too: one knot, their two threads running down from it)",
+      r.length === 9 && r.every((q) => q.swaying && q.dots === 1 && q.fromPivot <= 1 && q.moved <= 0.25), r);
+    check("science-fair (" + label + ", knots): no page errors", p.errs.length === 0, p.errs);
     await ctx.close();
   }
 

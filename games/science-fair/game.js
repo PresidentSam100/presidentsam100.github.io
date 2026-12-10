@@ -109,7 +109,9 @@
       var box = A.planetSVG(i);
       var el = document.createElement("div");
       el.className = "hang sway" + (TWO_STRINGS[i] ? " two" : "");
-      el.innerHTML = '<span class="knot"></span><span class="string"></span>' +
+      // (a gas giant's two threads: from its one knot, down and apart, styles.css)
+      el.innerHTML = '<span class="knot"></span><span class="string">' +
+        (TWO_STRINGS[i] ? '<svg aria-hidden="true"><line x1="50%" y1="0" x2="0" y2="100%"/><line x1="50%" y1="0" x2="100%" y2="100%"/></svg>' : "") + "</span>" +
         // the tag hangs from the cutout by two threads of its own (tie(), behind the paper)
         '<span class="tie" aria-hidden="true"></span><span class="tie" aria-hidden="true"></span>' +
         '<button type="button" class="pad" aria-label="' + p.name + ', key ' + (i + 1) + '">' + box.html + "</button>" +
@@ -167,7 +169,10 @@
   // past the right edge (styles.css glides everything there with Visual FX
   // on, so picking a mode pulls the view in or out).
   var STRINGS = [70, 145, 42, 118, 165, 58, 138, 95, 34];   // varied, like real yarn
-  var TWO_STRINGS = { 4: true, 5: true };                   // the gas giants are too big for one
+  // The gas giants are too big for one thread: theirs are two, tied in one
+  // knot and running down and apart to the cutout, so it turns about that
+  // knot as it sways, as every other planet does about its own.
+  var TWO_STRINGS = { 4: true, 5: true };
   // Each tag hangs from its cutout by two threads, a little in from the tag's
   // ends, up to where they meet the paper's round edge (and on behind it).
   // Measured in the cutout's own frame (offsets: the sway's turn leaves them
@@ -259,9 +264,10 @@
         p.btn.style.marginTop = (-(p.box.h / 2 - base.r) * k) + "px";
         var str = p.el.querySelector(".string");
         if (TWO_STRINGS[i]) {
-          // two threads, half a radius either side of the middle: they meet
-          // the cutout's curve a little under its top, so they run on that
-          // much further (behind the paper) and the planet hangs where it did
+          // two threads, from the knot to half a radius either side of the
+          // middle: they meet the cutout's curve a little under its top, so
+          // they run on that much further (behind the paper) and the planet
+          // hangs where it did
           var dip = dr * 0.14;
           p.el.style.setProperty("--span", dr.toFixed(1) + "px");
           str.style.height = (sl + dip) + "px";

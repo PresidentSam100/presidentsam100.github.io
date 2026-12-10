@@ -85,18 +85,17 @@ body::after {
 }
 .hang .string { width: 2px; background: var(--thread); box-shadow: 1px 0 1px rgba(0,0,0,0.2); }
 .hang .knot { width: 7px; height: 7px; border-radius: 50%; background: var(--thread); margin-top: -4px; }
-/* a gas giant hangs by two threads, a radius apart (--span, set as it is hung):
-   the one box is both threads, and its knot both knots */
-.hang.two .string {
-  box-sizing: border-box; width: var(--span, 60px); background: none; box-shadow: none;
-  border-left: 2px solid var(--thread); border-right: 2px solid var(--thread);
+/* a gas giant hangs by two threads from its one knot, running down and apart
+   to feet a radius apart (--span, set as it is hung): the box spans the feet,
+   and its svg draws both threads (their ends at the middles of its sides,
+   the line's width in from its edges), so the cutout turns about the knot
+   as it sways, like the rest */
+.hang.two .string { position: relative; width: var(--span, 60px); background: none; box-shadow: none; }
+.hang.two .string svg {
+  position: absolute; top: 0; left: 1px; width: calc(100% - 2px); height: 100%; overflow: visible;
+  filter: drop-shadow(1px 0 1px rgba(0, 0, 0, 0.2));
 }
-.hang.two .knot { position: relative; width: var(--span, 60px); border-radius: 0; background: none; }
-.hang.two .knot::before, .hang.two .knot::after {
-  content: ""; position: absolute; top: 0; width: 7px; height: 7px; border-radius: 50%; background: var(--thread);
-}
-.hang.two .knot::before { left: -2.5px; }
-.hang.two .knot::after { right: -2.5px; }
+.hang.two .string line { stroke: var(--thread); stroke-width: 2px; stroke-linecap: round; }
 /* (otherwise none of it glides: the FX-off switch only shortens a transition,
    and Safari then reports a cutout's old place for a frame, which its tag's
    threads would be tied to) */
@@ -107,7 +106,6 @@ body::after {
    Visual FX on, and not the first hanging as the page opens (.hung). */
 .fxon.hung .hang { transition: left 0.9s cubic-bezier(0.4, 0, 0.2, 1), top 0.9s cubic-bezier(0.4, 0, 0.2, 1), width 0.9s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.5s ease; }
 .fxon.hung .hang .string { transition: height 0.9s cubic-bezier(0.4, 0, 0.2, 1), width 0.9s cubic-bezier(0.4, 0, 0.2, 1), margin-bottom 0.9s cubic-bezier(0.4, 0, 0.2, 1); }
-.fxon.hung .hang .knot { transition: width 0.9s cubic-bezier(0.4, 0, 0.2, 1); }
 .fxon.hung .hang button.pad { transition: transform 0.12s ease, filter 0.12s ease, width 0.9s cubic-bezier(0.4, 0, 0.2, 1), margin-top 0.9s cubic-bezier(0.4, 0, 0.2, 1); }
 .fxon.hung #ruler { transition: right 0.9s cubic-bezier(0.4, 0, 0.2, 1); }
 .fxon.hung #wire { transition: top 0.9s cubic-bezier(0.4, 0, 0.2, 1), right 0.9s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.9s cubic-bezier(0.4, 0, 0.2, 1), visibility 0.9s; }
