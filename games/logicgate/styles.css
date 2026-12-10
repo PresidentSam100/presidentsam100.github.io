@@ -82,9 +82,13 @@ html, body {
    (a full-page capture paints the fixed gradient one screen tall: below
    that it was white) */
 html { background-color: var(--bg2); }
+/* the grid, printed on the page (the page's height, scrolling with it), so
+   the traces laid along it (below, scrolling with the page too) stay on its
+   lines wherever the page is scrolled */
+body { position: relative; }
 body::before {
   content: "";
-  position: fixed;
+  position: absolute;
   inset: 0;
   z-index: 0;
   pointer-events: none;
@@ -94,6 +98,40 @@ body::before {
     linear-gradient(90deg, var(--grid) 1px, transparent 1px);
   background-size: 26px 26px;
 }
+
+/* The page behind the board is itself a circuit board: faint copper traces
+   laid along the grid (game.js lays them out, the same ones every visit),
+   in runs of one to three with 45 degree jogs, a via at each end, in the
+   theme's own line colour. With Visual FX on a short pulse of current runs
+   along a trace now and then, in the theme's signal colour but thin, dim and
+   unlit, so it never reads as the circuit's own signal; held while the
+   level is paused. With FX off the traces and the pulses lie still where
+   they are. Printed on the page, they scroll with it; as plain across the
+   whole of it, the middle a phone is all of too, but cut away under its
+   words (game.js cutTraces, a mask). Under everything (after the grid),
+   taking no clicks, the page's own height and no more, so it adds no
+   scroll. */
+.traces {
+  position: absolute; inset: 0; z-index: 0; pointer-events: none; overflow: hidden;
+  -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
+}
+.traces svg { position: absolute; left: 0; top: 0; overflow: visible; }
+.traces .tr { fill: none; stroke: var(--line); stroke-width: 1.5; stroke-linejoin: round; opacity: 0.9; }
+.traces .via { fill: var(--bg2); stroke: var(--line); stroke-width: 1.5; opacity: 0.9; }
+/* a pulse: a short streak, brightest at its head (centred on its point:
+   game.js gives each its own keyframes, --n, along its trace in the first
+   third of its round, --t long, then gone till the next, and where in its
+   round it starts, --d) */
+.traces i {
+  position: absolute; left: -9px; top: -1px; width: 18px; height: 2px; border-radius: 1px;
+  background: linear-gradient(90deg, transparent, var(--on));
+  opacity: 0;
+  /* (!important, and more particular than motion-toggle.js's FX-off rule,
+     which would end each run at once and send the pulses back: here FX off
+     holds them where they are) */
+  animation: var(--n, none) var(--t, 9s) linear var(--d, 0s) infinite paused !important;
+}
+html.fx-on body:not(.lg-held) .traces i { animation-play-state: running !important; }
 
 .wrap {
   position: relative;

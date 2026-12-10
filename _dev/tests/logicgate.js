@@ -143,6 +143,7 @@ module.exports = async ({ browser, base, check, lib }) => {
 
   await splitLevels({ browser, base, check, lib });
   await silkscreen({ browser, base, check, lib });
+  await traces({ browser, base, check, lib });
 };
 
 // ---- the board's silkscreen: SAM LU · REV 1 in a corner ---------------------
@@ -531,4 +532,263 @@ async function layoutStandards({ browser, base, check, lib }) {
   check("logicgate, phone (shrunk board): no page errors", p.errs.length === 0, p.errs);
   await p.close();
   await ctx.close();
+}
+
+// ---- the page behind the board: faint circuit traces with pulses of current
+// running along them, under the page (after its grid), printed on it (the
+// page's height, scrolling with it), taking no clicks, adding no scroll,
+// there (and showing) with Visual FX on and off, at every size; in the
+// theme's colours. As plain in the middle of a phone as at a laptop's
+// sides, and never behind a word, wherever the pulses have got to and
+// wherever the page is scrolled. With FX on the pulses run; a paused level
+// holds them where they are and they run again after; turned off on the way
+// they stop where they are (their own clocks kept, never sent back); with FX
+// off from the start they lie still.
+async function traces({ browser, base, check, lib }) {
+  const { devices } = require("@playwright/test");
+  const fxAt = (off) => ({ before: (pg) => pg.addInitScript((off) => { try { localStorage.setItem("reduceMotion:logicgate", off ? "1" : "0"); } catch (e) {} }, off) });
+  // the layer, and each pulse's clock and place
+  const look = (q) => q.evaluate(() => {
+    const s = document.getElementById("traces"), svg = s && s.querySelector("svg");
+    if (!s || !svg) return { missing: true };
+    const cs = getComputedStyle(s), P = [...s.querySelectorAll("i")], A = P.map((i) => i.getAnimations()[0]).filter(Boolean);
+    const tr = svg.querySelector(".tr");
+    return {
+      pulses: P.length, anims: A.length, lines: tr ? (tr.getAttribute("d").match(/M/g) || []).length : 0,
+      // (absolute, and as tall as the page and level with it: printed on the
+      // page, so the holes cut under its words hold still as it scrolls)
+      pos: cs.position, page: s.offsetHeight === document.body.offsetHeight && s.getBoundingClientRect().top === document.body.getBoundingClientRect().top,
+      z: cs.zIndex, events: cs.pointerEvents, under: +getComputedStyle(document.querySelector(".wrap")).zIndex > +cs.zIndex,
+      t: A[0] ? A[0].currentTime : null, poses: P.map((i) => getComputedStyle(i).transform),
+      playing: A.filter((x) => x.playState === "running").length, held: document.body.classList.contains("lg-held")
+    };
+  });
+  const changed = (a, b) => a.poses.filter((x, k) => x !== b.poses[k]).length;
+  const moves = async (q) => {
+    const a = await look(q);
+    await q.waitForFunction((t) => { const i = document.querySelector("#traces i"), x = i && i.getAnimations()[0]; return !!x && x.currentTime > t + 400; }, a.t || 0, { timeout: 6000, polling: 100 }).catch(() => {});
+    const b = await look(q);
+    return { a: a.t, b: b.t, changed: a.missing ? 0 : changed(a, b), playing: b.playing, moved: !a.missing && b.t > a.t + 400 && changed(a, b) > 0 && b.playing === b.anims && b.anims > 0 };
+  };
+  const still = async (q) => {
+    await q.waitForFunction(() => [...document.querySelectorAll("#traces i")].every((i) => i.getAnimations().every((x) => x.playState !== "running" && !x.pending)), null, { timeout: 5000 }).catch(() => {});
+    const a = await look(q); await q.waitForTimeout(700); const b = await look(q);
+    return { a: a.t, b: b.t, changed: a.missing ? -1 : changed(a, b), playing: b.playing, still: !a.missing && a.t === b.t && changed(a, b) === 0 && b.playing === 0 && b.anims === b.pulses && b.pulses > 0 };
+  };
+  for (const [label, opts] of [["1280x900", {}], ["1366x657", { viewport: { width: 1366, height: 657 } }], ["1280x600", { viewport: { width: 1280, height: 600 } }],
+    ["1707x890 at 1.5x", { viewport: { width: 1707, height: 890 }, deviceScaleFactor: 1.5 }], ["Pixel 7", devices["Pixel 7"]],
+    ["phone 320x568", { viewport: { width: 320, height: 568 }, isMobile: true, hasTouch: true }], ["sideways 844x390", { viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true }]]) {
+    const c = await lib.newContext(browser, opts);
+    const seen = {};
+    for (const off of [false, true]) {
+      const q = await lib.open(c, base, "games/logicgate/", fxAt(off));
+      const r = await look(q);
+      const sh = await q.evaluate(() => { const s = document.getElementById("traces"); if (!s) return null; const a = document.documentElement.scrollHeight, w = document.documentElement.scrollWidth; s.style.display = "none"; const b = document.documentElement.scrollHeight, v = document.documentElement.scrollWidth; s.style.display = ""; return a === b && w === v; });
+      // (showing: the page with it differs from the page without it; FX off,
+      // so nothing else moves. Faded out, not hidden: hidden, the words over
+      // it are smoothed another way, and the page would differ without it)
+      let shows = null;
+      if (off && !r.missing) {
+        const a = await q.screenshot();
+        await q.evaluate(() => { document.getElementById("traces").style.opacity = "0"; });
+        const b = await q.screenshot();
+        await q.evaluate(() => { document.getElementById("traces").style.opacity = ""; });
+        shows = !a.equals(b);
+      }
+      seen[off ? "off" : "on"] = { pulses: r.pulses, lines: r.lines, pos: r.pos, page: r.page, z: r.z, events: r.events, under: r.under, noScroll: sh, shows, errs: q.errs.length };
+      await q.close();
+    }
+    const ok = (r) => r.lines >= 4 && r.pulses === r.lines && r.pos === "absolute" && r.page && r.z === "0" && r.under && r.events === "none" && r.noScroll === true && r.errs === 0;
+    check("logicgate, " + label + ": circuit traces, a pulse to each, lie on the page under everything, taking no clicks, adding no scroll, with Visual FX on and off",
+      ok(seen.on) && ok(seen.off) && seen.off.shows === true, seen);
+    await c.close();
+  }
+
+  // two screenshots decoded in the page: the strongest difference between
+  // them across a band of the width (x0 to x1, as parts of it), and which of
+  // some boxes (device pixels) differ at all
+  const compare = (q, a, b, x0, x1, boxes) => q.evaluate(async ([a, b, x0, x1, boxes]) => {
+    const load = async (s) => { const i = new Image(); i.src = "data:image/png;base64," + s; await i.decode(); const c = document.createElement("canvas"); c.width = i.width; c.height = i.height; const g = c.getContext("2d"); g.drawImage(i, 0, 0); return { w: i.width, h: i.height, d: g.getImageData(0, 0, i.width, i.height).data }; };
+    const A = await load(a), B = await load(b);
+    const at = (x, y) => { const k = (y * A.w + x) * 4; return Math.max(Math.abs(A.d[k] - B.d[k]), Math.abs(A.d[k + 1] - B.d[k + 1]), Math.abs(A.d[k + 2] - B.d[k + 2])); };
+    let max = 0;
+    for (let y = 0; y < A.h; y++) for (let x = Math.round(x0 * A.w); x < Math.round(x1 * A.w); x++) max = Math.max(max, at(x, y));
+    const differ = (boxes || []).filter((r) => { for (let y = r.y0; y < r.y1; y++) for (let x = r.x0; x < r.x1; x++) if (at(x, y)) return true; return false; }).map((r) => r.what);
+    return { max, differ };
+  }, [a.toString("base64"), b.toString("base64"), x0, x1, boxes || null]);
+  // (the page with the traces, then without: faded out, not hidden. Hidden,
+  // the layer stops being one of its own, and the words over it are then
+  // smoothed another way, so every word differs by up to 135 levels on a
+  // laptop with no trace under any of them)
+  const shots = async (q) => {
+    const a = await q.screenshot();
+    await q.evaluate(() => { document.getElementById("traces").style.opacity = "0"; });
+    const b = await q.screenshot();
+    await q.evaluate(() => { document.getElementById("traces").style.opacity = ""; });
+    return [a, b];
+  };
+  const settle = (q) => q.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+
+  // as plain in the middle of a phone as at a laptop's sides: the strongest
+  // a trace's line shows in the middle half of a phone's screen (the page
+  // with the traces against the page without them, at the top, the middle
+  // and the bottom, the pulses set aside, FX off so nothing moves) is at
+  // least three quarters of the strongest at a laptop's left margin (not
+  // all of it: on the smallest phone the plainest stretch in the middle can
+  // run at a slant, or partly under a word's cut, a little fainter; faded
+  // to under a third over the middle, as they were, they fail)
+  const lineAt = async (opts, x0, x1) => {
+    const c = await lib.newContext(browser, opts);
+    const q = await lib.open(c, base, "games/logicgate/", fxAt(true));
+    await q.addStyleTag({ content: "#traces i { display: none !important; }" });
+    let best = 0;
+    for (const y of [0, "mid", 1e5]) {
+      await q.evaluate((y) => window.scrollTo(0, y === "mid" ? (document.documentElement.scrollHeight - innerHeight) / 2 : y), y); await settle(q);
+      const [a, b] = await shots(q);
+      best = Math.max(best, (await compare(q, a, b, x0, x1)).max);
+    }
+    const errs = q.errs.length; await c.close();
+    return { best, errs };
+  };
+  const lap = await lineAt({}, 0, 0.14);
+  for (const [label, opts] of [["Pixel 7", devices["Pixel 7"]], ["phone 320x568", { viewport: { width: 320, height: 568 }, isMobile: true, hasTouch: true }]]) {
+    const ph = await lineAt(opts, 0.25, 0.75);
+    check("logicgate, " + label + ": the traces show as plainly in the middle of the screen as at a laptop's sides",
+      lap.best >= 20 && ph.best >= 0.75 * lap.best && !lap.errs && !ph.errs, { laptopSides: lap.best, phoneMiddle: ph.best, errs: lap.errs + ph.errs });
+  }
+
+  // on the grid wherever the page is scrolled: the grid and the traces are
+  // both printed on the page, so with it scrolled 13 px (half a square) the
+  // first trace's first corner, laid on a crossing of the grid, is still on
+  // a grid line: a screen of bare grid (all else hidden) is brightest every
+  // 26 px at that corner's row
+  {
+    const c = await lib.newContext(browser, { viewport: { width: 360, height: 640 }, isMobile: true, hasTouch: true });
+    const q = await lib.open(c, base, "games/logicgate/", fxAt(true));
+    const at = await q.evaluate(() => {
+      window.scrollTo(0, 13);
+      const t = document.getElementById("traces"), m = /M\s*([-\d.]+)\s+([-\d.]+)/.exec(t.querySelector(".tr").getAttribute("d"));
+      return { scrolled: scrollY, row: t.getBoundingClientRect().top + +m[2] };
+    });
+    await q.addStyleTag({ content: "body > * { visibility: hidden !important; }" });
+    await settle(q);
+    const phase = await q.evaluate(async (s) => {
+      const i = new Image(); i.src = "data:image/png;base64," + s; await i.decode();
+      const cv = document.createElement("canvas"); cv.width = i.width; cv.height = i.height; const g = cv.getContext("2d"); g.drawImage(i, 0, 0);
+      const d = g.getImageData(0, 0, i.width, i.height).data, sum = new Array(26).fill(0);
+      for (let y = 0; y < i.height; y++) for (let x = 0; x < i.width; x++) sum[y % 26] += d[(y * i.width + x) * 4 + 1];
+      return sum.indexOf(Math.max(...sum));
+    }, (await q.screenshot()).toString("base64"));
+    const row = ((Math.floor(at.row) % 26) + 26) % 26;
+    check("logicgate, phone scrolled half a square: the traces still lie on the grid's lines (the grid scrolls with them)",
+      at.scrolled === 13 && row === phase && !q.errs.length, { at, row, gridRow: phase, errs: q.errs });
+    await c.close();
+  }
+
+  // never behind a word: every word on the bare page (each by its lines) and
+  // every see-through control (a greyed-out button, a locked level's dot, a
+  // used-up gate, by its whole face) looks the same with the traces and
+  // without them, with the pulses at four points of their rounds, on a
+  // laptop and on a phone at the top, the middle and the bottom of the page,
+  // and again with a hint showing. (Found from the page itself: a word whose
+  // nearest backing, going out, is the page, or a see-through box on the
+  // way.) The phone with every background made to scroll, as an iPhone has
+  // a background fixed to the window: nothing here leans on one. And the
+  // traces do pass under some of them: with the cut lifted, some differ.
+  const regions = (q) => q.evaluate(() => {
+    const dpr = devicePixelRatio, vw = innerWidth, vh = innerHeight, out = [], seen = new Set();
+    const frame = document.getElementById("boardFrame"), wrap = document.querySelector(".wrap");
+    const add = (r, what) => {
+      const x0 = Math.ceil(Math.max(0, r.left) * dpr), y0 = Math.ceil(Math.max(0, r.top) * dpr);
+      const x1 = Math.floor(Math.min(vw, r.right) * dpr), y1 = Math.floor(Math.min(vh, r.bottom) * dpr);
+      if (x1 > x0 && y1 > y0) out.push({ x0, y0, x1, y1, what });
+    };
+    const opaque = (cs) => { const m = /rgba?\(([^)]*)\)/.exec(cs.backgroundColor), p = m ? m[1].split(/[ ,/]+/).filter(Boolean) : []; return p.length === 3 || (p.length === 4 && +p[3] === 1); };
+    const walker = document.createTreeWalker(wrap, NodeFilter.SHOW_TEXT);
+    for (let t = walker.nextNode(); t; t = walker.nextNode()) {
+      if (!t.nodeValue.trim() || frame.contains(t)) continue;
+      let bare = true, face = null;
+      for (let e = t.parentElement; e && e !== wrap; e = e.parentElement) {
+        const cs = getComputedStyle(e);
+        if (+cs.opacity === 0 || cs.visibility === "hidden") { bare = false; break; }
+        if (+cs.opacity < 1) { face = e; break; }
+        if (opaque(cs) || cs.backgroundImage !== "none") { bare = false; break; }
+      }
+      if (face) { if (!seen.has(face)) { seen.add(face); add(face.getBoundingClientRect(), (face.id || face.className) + " " + face.textContent.trim().slice(0, 12)); } }
+      else if (bare) { const r = document.createRange(); r.selectNodeContents(t); for (const b of r.getClientRects()) add(b, t.nodeValue.trim().slice(0, 16)); }
+    }
+    return out;
+  });
+  const sweep = async (q, ys, steps, tally) => {
+    for (const y of ys) {
+      await q.evaluate((y) => window.scrollTo(0, y === "mid" ? (document.documentElement.scrollHeight - innerHeight) / 2 : y), y);
+      for (let k = 0; k < steps; k++) {
+        await q.evaluate((f) => document.querySelectorAll("#traces i").forEach((i) => i.getAnimations().forEach((a) => { a.currentTime = f * a.effect.getComputedTiming().duration; })), k / steps);
+        await settle(q);
+        const boxes = await regions(q);
+        const [a, b] = await shots(q);
+        const r = await compare(q, a, b, 0, 0, boxes);
+        tally.steps++; tally.words = Math.max(tally.words, boxes.length);
+        r.differ.forEach((w) => tally.showed.push(w + " at " + y + ", " + k + "/" + steps));
+        // (the cut lifted: do the traces pass under any of them here?)
+        await q.evaluate(() => { const t = document.getElementById("traces"); t.dataset.m = t.style.maskImage; t.style.webkitMaskImage = t.style.maskImage = "none"; });
+        await settle(q);
+        const [c] = await shots(q);
+        await q.evaluate(() => { const t = document.getElementById("traces"); t.style.webkitMaskImage = t.style.maskImage = t.dataset.m; });
+        if ((await compare(q, c, b, 0, 0, boxes)).differ.length) tally.over++;
+      }
+    }
+  };
+  for (const [label, opts, ys, scroll] of [["1280x900", {}, [0], false], ["Pixel 7", devices["Pixel 7"], [0, "mid", 1e5], true]]) {
+    const c = await lib.newContext(browser, opts);
+    const q = await lib.open(c, base, "games/logicgate/", fxAt(true));
+    if (scroll) await q.addStyleTag({ content: "*, *::before, *::after { background-attachment: scroll !important; }" });
+    const plain = { steps: 0, words: 0, over: 0, showed: [] };
+    await sweep(q, ys, 4, plain);
+    await q.evaluate(() => window.scrollTo(0, 0));
+    await q.click("#hintBtn");
+    await q.waitForFunction(() => { const h = document.getElementById("hint"); return h.classList.contains("show") && h.textContent.trim() && +getComputedStyle(h).opacity === 1; }, null, { timeout: 4000 }).catch(() => {});
+    const hint = { steps: 0, words: 0, over: 0, showed: [] };
+    await sweep(q, ys, 2, hint);
+    check("logicgate, " + label + ": the traces and their pulses never show behind a word or through a see-through button or dot, wherever the pulses are and the page is scrolled, a hint showing or not" + (scroll ? " (every background scrolling, as on an iPhone)" : ""),
+      plain.steps === 4 * ys.length && hint.steps === 2 * ys.length && plain.words > 10 && plain.over + hint.over > 0 && !plain.showed.length && !hint.showed.length && !q.errs.length,
+      { plain, hint, errs: q.errs });
+    await c.close();
+  }
+  const sc = await lib.newContext(browser);
+  let q = await lib.open(sc, base, "games/logicgate/", fxAt(false));
+  const onLevel = await moves(q);
+  await q.keyboard.press("p");
+  await q.waitForFunction(() => document.body.classList.contains("lg-held"), null, { timeout: 5000 }).catch(() => {});
+  const held = await still(q);
+  const card = await q.evaluate(() => { const c = document.querySelector(".gs-pause"); return !!c && !c.hidden; });
+  await q.keyboard.press("p");
+  await q.waitForFunction(() => !document.body.classList.contains("lg-held"), null, { timeout: 5000 }).catch(() => {});
+  const again = await moves(q);
+  check("logicgate, Visual FX on: pulses run along the traces; a paused level holds them where they are, and they run again after",
+    onLevel.moved && card && held.still && again.moved, { onLevel, card, held, again });
+  // in the theme's colours: the breadboard's line colour and green signal
+  const colours = await q.evaluate(() => {
+    document.querySelector('.theme-btn[data-theme-id="breadboard"]').click();
+    const tr = document.querySelector("#traces .tr"), i = document.querySelector("#traces i");
+    return { line: tr && getComputedStyle(tr).stroke, pulse: i && getComputedStyle(i).backgroundImage };
+  });
+  check("logicgate: the traces and pulses take the theme's colours (breadboard: its line colour, its green signal)",
+    colours.line === "rgb(202, 191, 159)" && !!colours.pulse && colours.pulse.includes("rgb(31, 157, 87)"), colours);
+  // FX turned off on the way: judged by the pulses' own clock, read in the
+  // same moment the switch is pressed (a busy machine may let them run on a
+  // little before the pause lands, but never back)
+  const before = await q.evaluate(() => { const i = document.querySelector("#traces i"), a = i && i.getAnimations()[0]; const t = a ? a.currentTime : null; document.querySelector(".rm-toggle").click(); return t; });
+  const stopped = await still(q);
+  await q.evaluate(() => document.querySelector(".rm-toggle").click());
+  const on = await moves(q);
+  check("logicgate, Visual FX turned off on the way: the pulses stop where they are, no jump; on again they run on",
+    before > 300 && stopped.b >= before && stopped.b < before + 3000 && stopped.still && on.moved, { before, stopped, on });
+  check("logicgate (traces): no page errors", q.errs.length === 0, q.errs);
+  await q.close();
+  q = await lib.open(sc, base, "games/logicgate/", fxAt(true));
+  const off = await still(q);
+  check("logicgate, Visual FX off: the pulses lie still where they start", off.still && off.b === 0, off);
+  await q.close();
+  await sc.close();
 }

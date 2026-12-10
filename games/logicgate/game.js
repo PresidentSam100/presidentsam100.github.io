@@ -1223,6 +1223,204 @@
     root: "#modeBar"
   });
 
+  // ---- the page behind the board: traces and their pulses -------------
+  // The page is a circuit board too: copper traces laid along its 26 px grid
+  // (styles.css body::before), in runs of one to three side by side, 13 px
+  // apart, each straight but for a 45 degree jog or two, with a via at both
+  // ends; across or down the page, none touching another. They are printed
+  // on the page and scroll with it (the layer is the page's whole height).
+  // Laid out from a fixed seed for the window's width (again when that
+  // changes, or when the page grows past them), so they are the same every
+  // visit. Each trace carries a pulse of current, a short streak that runs
+  // its length now and then at its own pace (styles.css .traces i, on
+  // keyframes of its own, below). The colours are the theme's, so a theme
+  // switch recolours them.
+  function layTraces() {
+    var layer = document.getElementById("traces");
+    if (!layer) return;
+    var NS = "http://www.w3.org/2000/svg", CELL = 26, GAP = 13, TAN = Math.SQRT2 - 1;
+    var W = document.documentElement.clientWidth || window.innerWidth;
+    // (as tall as the page, with room to spare, so a help panel opened or a
+    // taller window later shows more of the same)
+    var tall = Math.max(document.body.offsetHeight, window.innerHeight);
+    if (layer.dataset.w === String(W) && +layer.dataset.h >= tall) return;
+    var H = Math.min(6000, Math.max(tall + 1200, (window.screen && Math.max(screen.width, screen.height)) || 0, 900));
+    layer.dataset.w = String(W);
+    layer.dataset.h = String(H);
+    var seed = 0x10c6a7e;
+    function rnd() { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; }
+    function ri(a, b) { return a + Math.floor(rnd() * (b - a + 1)); }
+    var cols = Math.ceil(W / CELL), rows = Math.ceil(H / CELL);
+    var boxes = [], traces = [];
+    function clear(b) {
+      for (var i = 0; i < boxes.length; i++) {
+        var o = boxes[i];
+        if (b[0] < o[2] && b[2] > o[0] && b[1] < o[3] && b[3] > o[1]) return false;
+      }
+      return true;
+    }
+    // one run of n traces: along u (across the page, or down it when
+    // `down`), each a list of [u, v] corners; the first trace on a grid line
+    function run(down) {
+      var n = [1, 1, 2, 2, 3][ri(0, 4)];
+      var len = ri(5, 15), u0 = ri(-2, (down ? rows : cols) - 3), v0 = ri(1, (down ? cols : rows) - 2 - n);
+      var jogs = [], at = ri(2, 4);
+      while (at < len - 2 && jogs.length < 2) {
+        var d = ri(1, 2) * (rnd() < 0.5 ? -1 : 1);
+        jogs.push([at, d]);
+        at += Math.abs(d) + ri(2, 5);
+      }
+      var lines = [], lo = Infinity, hi = -Infinity, ulo = Infinity, uhi = -Infinity;
+      for (var k = 0; k < n; k++) {
+        var h = k * GAP, v = v0 * CELL + 0.5 + h, u = u0 * CELL + 0.5, pts = [[u, v]];
+        // (on a jog toward the run's far side a trace on that side turns
+        // sooner, on a jog away later, so the run keeps its spacing)
+        for (var j = 0; j < jogs.length; j++) {
+          var ju = (u0 + jogs[j][0]) * CELL + 0.5 - (jogs[j][1] > 0 ? 1 : -1) * TAN * h, dd = jogs[j][1] * CELL;
+          pts.push([ju, v]); v += dd; pts.push([ju + Math.abs(dd), v]);
+        }
+        pts.push([(u0 + len) * CELL + 0.5 + (k % 2) * 8, v]);
+        pts.forEach(function (p) { lo = Math.min(lo, p[1]); hi = Math.max(hi, p[1]); ulo = Math.min(ulo, p[0]); uhi = Math.max(uhi, p[0]); });
+        lines.push(pts);
+      }
+      var pad = CELL * 0.75, box = down ? [lo - pad, ulo - pad, hi + pad, uhi + pad] : [ulo - pad, lo - pad, uhi + pad, hi + pad];
+      if (!clear(box)) return;
+      boxes.push(box);
+      lines.forEach(function (pts) { traces.push(down ? pts.map(function (p) { return [p[1], p[0]]; }) : pts); });
+    }
+    // as many runs as the page has room for, about one to every 70000 px²
+    var want = Math.round(W * H / 70000);
+    for (var tries = 0; tries < want * 12 && boxes.length < want; tries++) run(rnd() < 0.35);
+
+    var svg = document.createElementNS(NS, "svg");
+    svg.setAttribute("width", W); svg.setAttribute("height", H);
+    var lineD = "", viaD = "", R = 3.2;
+    traces.forEach(function (pts) {
+      lineD += "M" + pts.map(function (p) { return p[0].toFixed(1) + " " + p[1].toFixed(1); }).join("L");
+      [pts[0], pts[pts.length - 1]].forEach(function (p) {
+        viaD += "M" + (p[0] - R).toFixed(1) + " " + p[1].toFixed(1) + "a" + R + " " + R + " 0 1 0 " + 2 * R + " 0a" + R + " " + R + " 0 1 0 " + -2 * R + " 0";
+      });
+    });
+    var tr = document.createElementNS(NS, "path"); tr.setAttribute("class", "tr"); tr.setAttribute("d", lineD);
+    var via = document.createElementNS(NS, "path"); via.setAttribute("class", "via"); via.setAttribute("d", viaD);
+    svg.appendChild(tr); svg.appendChild(via);
+    var frag = document.createDocumentFragment();
+    frag.appendChild(svg);
+    // the pulses: from either end, at 60 to 110 px a second, the run a
+    // third of the round, and each round started at its own point. Each
+    // pulse has its own keyframes: where it is at each corner of its trace
+    // (by distance along it, so its pace is even) and which way it points,
+    // turning as it rounds the corner. Moved by transform alone, so the
+    // browser runs them off the page's own thread.
+    var css = "", RUN = 33, GONE = 36;
+    traces.forEach(function (pts, n) {
+      if (rnd() < 0.5) pts = pts.slice().reverse();
+      var len = 0, at = [0];
+      for (var i = 1; i < pts.length; i++) { len += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); at.push(len); }
+      var t = len / (60 + rnd() * 50) / (RUN / 100), el = document.createElement("i");
+      var ang = 0, frames = [];
+      function pose(p, a) { return "transform:translate(" + p[0].toFixed(1) + "px," + p[1].toFixed(1) + "px) rotate(" + a.toFixed(1) + "deg)"; }
+      for (var k = 0; k < pts.length - 1; k++) {
+        var a = Math.atan2(pts[k + 1][1] - pts[k][1], pts[k + 1][0] - pts[k][0]) * 180 / Math.PI;
+        if (k) { while (a - ang > 180) a -= 360; while (a - ang < -180) a += 360; }
+        var pc = GONE * at[k] / len;
+        if (k) frames.push([pc, pose(pts[k], ang)]);
+        frames.push([k ? pc + 0.05 : 0, pose(pts[k], a) + (k ? "" : ";opacity:0")]);
+        ang = a;
+      }
+      frames.push([GONE, pose(pts[pts.length - 1], ang) + ";opacity:0"]);
+      frames.push([100, pose(pts[pts.length - 1], ang) + ";opacity:0"]);
+      frames.push([3, "opacity:.55"], [RUN, "opacity:.55"]);
+      css += "@keyframes lg-p" + n + "{" + frames.map(function (f) { return +f[0].toFixed(3) + "%{" + f[1] + "}"; }).join("") + "}\n";
+      el.style.setProperty("--n", "lg-p" + n);
+      el.style.setProperty("--t", t.toFixed(2) + "s");
+      el.style.setProperty("--d", (-rnd() * t).toFixed(2) + "s");
+      frag.appendChild(el);
+    });
+    var sheet = document.getElementById("lg-pulses");
+    if (!sheet) { sheet = document.createElement("style"); sheet.id = "lg-pulses"; document.head.appendChild(sheet); }
+    sheet.textContent = css;
+    layer.textContent = "";
+    layer.appendChild(frag);
+  }
+
+  // Never behind a word: under the page's bare words (the title and the line
+  // under it, the level's name and its state, a hint, the THEME and LEVELS
+  // labels, the tray's "all gates placed") and under the see-through
+  // controls (a greyed-out button, a locked level's dot, a used-up gate in
+  // the tray) the traces are cut away, whole to 2 px round them and fading
+  // over the 6 px past that, so a trace or a pulse passing sinks into the
+  // page there and comes back out after. Cut, not covered: a patch of the
+  // page's paint laid over them would have to match the page, and an iPhone
+  // places a background fixed to the window as if it scrolled, so the patch
+  // would show. The cut is a mask on the layer (which scrolls with the page,
+  // so it holds still as the page scrolls), laid again whenever one of these
+  // changes, shows, hides or moves.
+  var TEXTS = ".lg-title, .subtitle, #levelName, #status, #hint.show, .theme-bar .tlabel, #levelDots .dlabel, .pal-empty";
+  var FACES = ".controls .btn:disabled, .dot.locked, .chip.empty";
+  var lastCut = null, cutQueued = false;
+  function cutTraces() {
+    cutQueued = false;
+    var layer = document.getElementById("traces");
+    if (!layer) return;
+    var L = layer.getBoundingClientRect(), W = Math.round(L.width), H = Math.round(L.height), holes = "";
+    function hole(r) {
+      if (r.width < 0.5 || r.height < 0.5) return;
+      holes += "<rect x='" + (r.left - L.left - 5).toFixed(1) + "' y='" + (r.top - L.top - 5).toFixed(1) +
+        "' width='" + (r.width + 10).toFixed(1) + "' height='" + (r.height + 10).toFixed(1) + "'/>";
+    }
+    // (the words by their lines, so a short line leaves the rest of its row
+    // to the traces; a see-through control by its whole face)
+    var range = document.createRange();
+    document.querySelectorAll(TEXTS).forEach(function (el) {
+      range.selectNodeContents(el);
+      Array.prototype.forEach.call(range.getClientRects(), hole);
+    });
+    document.querySelectorAll(FACES).forEach(function (el) { hole(el.getBoundingClientRect()); });
+    var key = W + "x" + H + holes;
+    if (key === lastCut) return;
+    lastCut = key;
+    var url = "";
+    if (holes && W && H) {
+      // (an image the layer's size, opaque but for the holes: white kept,
+      // black cut, blurred for the soft edge)
+      var svg = "<svg xmlns='http://www.w3.org/2000/svg' width='" + W + "' height='" + H + "'>" +
+        "<filter id='f' x='-1' y='-1' width='3' height='3'><feGaussianBlur stdDeviation='1.5'/></filter>" +
+        "<mask id='m' maskUnits='userSpaceOnUse' x='0' y='0' width='" + W + "' height='" + H + "'>" +
+        "<rect width='" + W + "' height='" + H + "' fill='#fff'/><g fill='#000' filter='url(#f)'>" + holes + "</g></mask>" +
+        "<rect width='" + W + "' height='" + H + "' mask='url(#m)'/></svg>";
+      url = 'url("data:image/svg+xml,' + encodeURIComponent(svg) + '")';
+    }
+    layer.style.webkitMaskImage = url; layer.style.maskImage = url;
+  }
+  function queueCut() {
+    if (cutQueued) return;
+    cutQueued = true;
+    // (the page grown past the traces lays more first)
+    requestAnimationFrame(function () { layTraces(); cutTraces(); });
+  }
+  // (what can move a word or change one: anything in the page's column
+  // resizing, the page itself, a word's own text, a button or a dot or a
+  // gate greying out or coming back, a hint shown or hidden, the fonts
+  // arriving; the board's own goings-on aside)
+  function watchWords() {
+    var wrap = document.querySelector(".wrap"), frame = document.getElementById("boardFrame");
+    if (!wrap) return;
+    if (window.ResizeObserver) {
+      var ro = new ResizeObserver(queueCut);
+      ro.observe(document.body);
+      Array.prototype.forEach.call(wrap.children, function (el) { ro.observe(el); });
+      ["levelName", "status", "hint"].forEach(function (id) { var el = document.getElementById(id); if (el) ro.observe(el); });
+    }
+    if (window.MutationObserver) {
+      new MutationObserver(function (recs) {
+        for (var i = 0; i < recs.length; i++) if (!frame || !frame.contains(recs[i].target)) { queueCut(); return; }
+      }).observe(wrap, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ["class", "disabled", "hidden"] });
+    }
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(queueCut);
+    queueCut();
+  }
+
   // ---- theme picker --------------------------------------------------
   var THEMES = [
     { id: "circuit", label: "Circuit", sw: "#2bffb0" },
@@ -1320,11 +1518,13 @@
     document.body.dataset.lgMode = mode;
     renderModeBar();
     renderThemeBar();
+    layTraces();
+    watchWords();
 
     var rt;
     window.addEventListener("resize", function () {
       clearTimeout(rt);
-      rt = setTimeout(relayout, 120);
+      rt = setTimeout(function () { relayout(); layTraces(); }, 120);
     });
 
     // Leaving asks first while the level on the board has been worked on (a
@@ -1335,9 +1535,11 @@
       GameShell.guardLeave(function () { return !solved && boardSig() !== freshSig; });
     // The ⏸ button and P bring up the card, for its Restart: this level again
     // as it was dealt, as Reset does (the modes and levels are on the page).
-    // No clock, so a hidden tab doesn't pause.
+    // No clock, so a hidden tab doesn't pause. (The pulses in the page
+    // behind hold while it's paused, styles.css .traces.)
     if (window.GameShell && GameShell.pausable) GameShell.pausable({
       canPause: function () { return !solved; }, auto: false, hold: true,
+      onChange: function (on) { document.body.classList.toggle("lg-held", on); },
       restart: resetLevel
     });
 
