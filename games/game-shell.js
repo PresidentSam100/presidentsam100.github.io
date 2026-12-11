@@ -267,7 +267,12 @@
     "box-shadow:var(--gs-shadow,none);font-family:inherit;font-size:.95rem;font-weight:700;line-height:1;white-space:nowrap;-webkit-tap-highlight-color:transparent}" +
     ":where(.gs-pause-more button:hover){filter:brightness(1.1)}" +
     ".gs-pause-btn{transition:filter .15s ease,opacity .15s ease,outline-color .15s ease;outline:2px solid transparent;outline-offset:2px}" +
-    ".gs-pause-btn[aria-disabled=false]:hover{filter:brightness(1.12)}" +
+    // (hover and press as the sound and ✨ buttons do: a ring and a lift on a
+    // flat face, a stronger lift and no ring on a 3D or glowing one, rm-3d;
+    // nothing while there's nothing to pause)
+    ".gs-pause-btn[aria-disabled=false]:hover{filter:brightness(1.14);outline-color:currentColor}" +
+    ".gs-pause-btn.rm-3d[aria-disabled=false]:hover{outline-color:transparent;filter:brightness(1.12) saturate(1.25)}" +
+    ".gs-pause-btn[aria-disabled=false]:active{filter:brightness(.92)}" +
     ".gs-pause-btn:focus-visible{outline-color:currentColor;outline-offset:3px}" +
     // the themed dialogs (GameShell.confirm / alert / copyBox) reuse the card
     ":where(.gs-dialog-card){max-width:min(92vw,380px)}" +
@@ -658,7 +663,7 @@
         btn.style.borderRadius = cs.borderTopLeftRadius;
         btn.style.fontFamily = cs.fontFamily;
         btn.style.fontWeight = cs.fontWeight;
-        if (cs.boxShadow && cs.boxShadow !== "none") btn.style.boxShadow = cs.boxShadow;
+        if (cs.boxShadow && cs.boxShadow !== "none") { btn.style.boxShadow = cs.boxShadow; btn.classList.add("rm-3d"); }
       } else {
         btn.style.color = "#fff";
         btn.style.background = "rgba(18,20,28,0.55)";

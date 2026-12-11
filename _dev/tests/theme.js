@@ -416,6 +416,75 @@ module.exports = async ({ browser, base, check, lib }) => {
       pages > 40 && gradients > 3 && bad.length === 0, bad);
   }
 
+  // ---- hovered, the ⏸ answers as the speaker and ✨ do (a ring and a lift
+  // on a flat face, a stronger lift and no ring on a 3D or glowing one; the
+  // ⏸ had only a lift, in every game), and an idle ⏸ doesn't answer at all.
+  // Every game page; the ⏸ is idle on most menus (Sudoku's and LogicGate's
+  // are live, on flat faces), so Toy Tanks is also started to hover a live
+  // one on a 3D face
+  {
+    const bad = [], changed = [];
+    let pages = 0, live = 0, idle = 0;
+    const kinds = { flat: 0, "3d": 0 };
+    // (read once its fade has run out, however slow the machine; a ring that
+    // isn't drawn, clear or with no style, as a game's own `button:hover
+    // { outline: none }` leaves it, counts as none)
+    const settled = (p, sel) => p.waitForTimeout(60).then(() => p.waitForFunction((sel) =>
+      !document.querySelector(sel).getAnimations().some((a) => a instanceof CSSTransition && a.playState === "running"), sel, { timeout: 8000 })).catch(() => {});
+    const rest = (p, sel) => p.evaluate((sel) => {
+      const c = getComputedStyle(document.querySelector(sel));
+      const ring = c.outlineStyle === "none" || /rgba\(0, 0, 0, 0\)|transparent/.test(c.outlineColor) ? "no ring" : "ring " + c.outlineColor;
+      return c.filter + " | " + ring;
+    }, sel);
+    const hovered = async (p, sel) => {
+      await p.hover(sel);
+      await settled(p, sel);
+      const r = await rest(p, sel);
+      await p.mouse.move(640, 450);
+      await settled(p, sel);
+      return r;
+    };
+    const look = async (g, p) => {
+      const fx = await hovered(p, ".rm-toggle"), mute = await hovered(p, ".mute-toggle");
+      const wrong = [];
+      if (mute !== fx) wrong.push("speaker " + mute + " vs ✨ " + fx);
+      if (await p.$(".gs-pause-btn")) {
+        const isOff = () => p.evaluate(() => document.querySelector(".gs-pause-btn").getAttribute("aria-disabled") === "true");
+        const off = await isOff();
+        const before = await rest(p, ".gs-pause-btn"), pause = await hovered(p, ".gs-pause-btn");
+        // (a game that turned pausable meanwhile, a slow coin flip ending, isn't judged)
+        if (off !== (await isOff())) changed.push(g);
+        else if (off) { idle++; if (pause !== before) wrong.push("idle ⏸ answers: " + pause + " (at rest " + before + ")"); }
+        else {
+          live++;
+          kinds[(await p.evaluate(() => document.querySelector(".rm-toggle").classList.contains("rm-3d"))) ? "3d" : "flat"]++;
+          if (pause !== fx) wrong.push("⏸ " + pause + " vs ✨ " + fx);
+        }
+      }
+      if (fx === (await rest(p, ".rm-toggle"))) wrong.push("✨ doesn't answer: " + fx);
+      if (wrong.length) bad.push({ g, wrong });
+    };
+    for (const g of lib.gamePages()) {
+      const p = await lib.open(ctx, base, "games/" + g, { settle: 250 });
+      pages++;
+      await look(g, p);
+      await p.close();
+    }
+    const started = [];
+    for (const [g, start] of [["toy-tanks/", async (p) => { await p.keyboard.press("Enter"); }]]) {
+      const p = await lib.open(ctx, base, "games/" + g, { settle: 400 });
+      const before = live;
+      await start(p);
+      await p.waitForFunction(() => document.querySelector(".gs-pause-btn").getAttribute("aria-disabled") === "false", null, { timeout: 40000 }).catch(() => {});
+      await p.waitForTimeout(300);
+      await look(g + " (playing)", p);
+      started.push(g + (live > before ? " live" : " still idle"));
+      await p.close();
+    }
+    check("corner buttons: hovered, the ⏸ answers as the speaker and ✨ do, and an idle ⏸ doesn't, on all " + pages + " game pages (" + live + " live ⏸, " + kinds.flat + " flat and " + kinds["3d"] + " 3D, " + idle + " idle)",
+      pages > 40 && kinds.flat >= 1 && kinds["3d"] >= 1 && idle > 15 && bad.length === 0, { started, changed, bad });
+  }
+
   // ---- a game's short writing is in its theme's face: the status line, the
   // buttons, the tallies, the line under the title (each of these was in a
   // plain face that the rest of the game didn't use). The first family named
