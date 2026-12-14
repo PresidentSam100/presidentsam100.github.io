@@ -9,7 +9,7 @@ the "Leave this game?" box) and its Oxanium font from Google Fonts. To run it
 locally, serve the whole site (for example `python -m http.server 8000` from
 the repository root) and open `/games/spacer/`.
 
-```
+```text
 spacer/
 ├── index.html        the page: cabinet, canvas, key legend, touch buttons
 ├── styles.css        the arcade cabinet look
@@ -25,7 +25,7 @@ spacer/
 ## Controls
 
 | Key | Action |
-|-----|--------|
+| --- | --- |
 | ← → or A / D | Move (in game) · pick start stage (title screen) |
 | Space | Fire (max 2 shots on screen, 4 when dual; more with Rapid and Spread) |
 | ↑ ↓ or 1 2 3 | Select life mode (title screen) |
@@ -107,7 +107,8 @@ badges would run under the power-up bars).
 
 ## Features implemented
 
-**Player**
+**Player**:
+
 - Movement, twin-limited firing, fighters by life mode (3, 1 or endless),
   spawn invulnerability flash.
 - **Dual fighter**: rescue a captured ship to fly two fighters at once
@@ -126,6 +127,7 @@ badges would run under the power-up bars).
   Buffs **stack** (each with its own HUD timer bar) and are lost on death.
 
 **Enemies** (authentic 40-strong formation: 4 Bosses, 16 Butterflies, 20 Bees)
+
 - Curved **entrance flights** that stream in along spline paths, then settle
   into a swaying, breathing formation.
 - **Canonical, type-specific attack runs:**
@@ -154,6 +156,7 @@ badges would run under the power-up bars).
   at a time from the edges, and in-convoy **chargers** that peel off mid-entrance.
 
 **Challenging / bonus stages** (stages 3, 7, 11, 15, …)
+
 - Each is **one rotating enemy line-up** (Zako, Goei, Tonbo, Ogawamushi, Momiji,
   Ei, Galboss, Spaceship) **plus four Flagships**, in 5 waves of 8: flying
   through in patterns, never attacking.
@@ -161,12 +164,14 @@ badges would run under the power-up bars).
   **PERFECT 10,000** for shooting all 40.
 
 **Scoring** (matches the arcade table)
+
 - Bee 50 / 100 · Butterfly 80 / 160 · Boss 150 in formation,
   400 diving alone, **800 / 1600** with 1 / 2 surviving escorts.
 - Rescued-fighter bonus, floating score popups, persistent high score
   (saved to `localStorage`).
 
-**Presentation**
+**Presentation**:
+
 - Twinkling parallax starfield, particle explosions, stage banners,
   bottom-right **stage flag badges**, blinking 1UP / HIGH SCORE HUD.
 

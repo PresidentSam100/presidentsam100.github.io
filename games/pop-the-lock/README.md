@@ -25,7 +25,7 @@ Clear enough notches to open the lock and climb levels. One miss ends the run.
 
 Serve the whole site, not just this folder, so the shared scripts load:
 
-```
+```sh
 # from the repository root
 python -m http.server 8000
 # then visit http://localhost:8000/games/pop-the-lock/

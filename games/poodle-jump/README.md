@@ -20,9 +20,9 @@ python -m http.server 8000
 ## Controls
 
 | Action | Keyboard | Mouse | Touch |
-|--------|----------|-------|-------|
-| Move   | ← → or A / D | none | ◀ ▶ on-screen buttons |
-| Shoot  | Space / ↑ / W (straight up) | click to aim | tap the play area, or 🎯 |
+| --- | --- | --- | --- |
+| Move | ← → or A / D | none | ◀ ▶ on-screen buttons |
+| Shoot | Space / ↑ / W (straight up) | click to aim | tap the play area, or 🎯 |
 | Pause / resume | P | the ⏸ button | the ⏸ button |
 | Start / restart | Space / Enter | click | tap |
 | Back to the start card | Backspace (Game Over, or Menu on the pause card) | none | the Menu button on Game Over |
@@ -36,7 +36,8 @@ also auto-pauses when the window or tab loses focus.
 **Player**: moves left/right with momentum, wraps around the screen edges,
 auto-bounces on platforms, and shoots bullets upward (click/tap to aim).
 
-**Platforms**
+**Platforms**:
+
 - 🟢 **Green**: stationary.
 - 🔵 **Blue**: slide left/right, bouncing off the walls.
 - ⬜ **Gray**: drift up/down.
@@ -48,6 +49,7 @@ auto-bounces on platforms, and shoots bullets upward (click/tap to aim).
   real choice, not a guaranteed death.
 
 **Items** (all ride *on top of* dependable platforms and move with them)
+
 - **Spring**: landing on it launches you much higher than a normal bounce.
 - **Trampoline**: launches you higher still (the biggest bounce).
 - **Propeller**: carries you up for a while (the weaker lift).
@@ -60,7 +62,8 @@ auto-bounces on platforms, and shoots bullets upward (click/tap to aim).
   spend a charge, and the count is preserved (and frozen) if you grab a
   jetpack/propeller mid-run: the shoes resume once the flight ends.
 
-**Enemies**
+**Enemies**:
+
 - **Monsters** & **UFOs**: shoot them, or stomp them once for an extra boost.
   Touching their sides is fatal.
 - **UFO abduction beam**: the beam beneath a UFO is fatal to touch.
@@ -68,6 +71,7 @@ auto-bounces on platforms, and shoots bullets upward (click/tap to aim).
   over them while a power-up is active).
 
 **Death animations.** Instead of vanishing, the doodle dies in character:
+
 - *Fall*: miss every platform and the camera follows you down through empty sky.
 - *Bump*: hit a monster/UFO side and you go dizzy (X_X eyes), then plummet.
 - *Abduction*: caught in a UFO beam, you're sucked up into the saucer.
@@ -78,7 +82,7 @@ becomes more common. High score is saved to `localStorage`.
 
 ## Project layout
 
-```
+```text
 index.html        markup + script includes
 styles.css        layout, scaling, touch controls
 js/

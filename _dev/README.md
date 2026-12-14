@@ -37,7 +37,7 @@ long, more on a busy machine, and proves nothing more: the second run on its
 own is what tells load from a bug.
 
 | Suite | Covers |
-|---|---|
+| --- | --- |
 | `shortcuts` | Every game page: sound / Visual FX keys (M / V, and `[` / `]` everywhere), keycap labels, corner buttons not overlapping on desktop or phone, the row sharing the ← Games link's top and height and holding still when a button is pressed (on / off, Pause / Resume), the Home keycap on the middle of the ← Games link, no page errors |
 | `modes` | Mode and setup screens (`GameShell.menuKeys`): each option's key presses its button and shows on it as a keycap, Enter starts, rows that come and go, sub-menus, keys that ask before throwing a game away, text fields keeping their typing, keycaps hidden on touch |
 | `leave` | Home / Esc / ← Games leave for the games page, asking first mid-game: in "Leave this game?" only Esc again leaves (an Esc held down doesn't), and any other key, Enter among them, keeps playing (the button says so), so a reflex Enter in a game that plays with it never leaves (a game's own "Quit this game?" and "Start over?" boxes go on Enter, Esc backing out); after Leave the box stays up until the page has gone; end screens send Esc out and Backspace to the game's menu |

@@ -24,13 +24,14 @@ Add a check for any new FX work to `tests/fx.js`, `tests/fx-more.js` or
 ## 3: more motion with FX on (pick games; keep each change small)
 
 Done (checked in `tests/fx.js`):
+
 - Passport. The postcard drops in, a denial jolts it and the wrong answer,
   the stamp spreads ink, its copy inks onto the page, the count bumps, and
   the cards rise in.
 - Poodle Jump. Each landing squashes the poodle and kicks up pencil dust, the
   platform gives under it, it stretches with its speed, and a launch faster
   than a normal jump trails speed lines.
-- 2048. The keys ease into place and land with a squash along their slide, a
+- 2048\. The keys ease into place and land with a squash along their slide, a
   merge squashes the same way before it pops and flashes a lit ring, and the
   points float up off the score.
 - Road Bird. A hop leaves a short motion-blur trail, a collected coin bursts
@@ -41,6 +42,7 @@ Done (checked in `tests/fx.js`):
   immediate and the board ends up the same.
 
 Done (checked in `tests/fx-more.js`):
+
 - Corner Pocket. The cue drives through the ball on a shot, a hard hit throws
   sparks, and the rolling balls leave short trails.
 - Chess, with its 4-player and 3-player boards. A move slides its piece across
@@ -104,6 +106,7 @@ game goes here, with a check in `tests/fx-more.js`.
 ## Round 2 (ideas from 2026-10-09)
 
 Done (checked in `tests/fx-more.js`):
+
 - Link Many. A dropped disc squashes at each touchdown of its bounce (about its
   bottom edge), and a win draws a glowing line through the four, end to end,
   each disc popping as the line reaches it. (Its drop bounce and the win's
@@ -131,7 +134,7 @@ Done (checked in `tests/fx-more.js`):
 - Science Fair. The planet that sings swings on its string: pushed to one side
   (the other side next time), back through and settling, on top of its sway,
   wider on a short string. It swings in the tune and when picked.
-- 24. Combining two cards slides the old cards across the screen for a sixth of
+- 24\. Combining two cards slides the old cards across the screen for a sixth of
   a second: the picked one and the other close on the spot where their result
   will stand, the rest move to their new places (the keys already act on the new
   cards). A solved hand's "24!" panel springs open from the middle, a pixel past
@@ -146,6 +149,7 @@ Already good models: Reaction, Lanterns, Slither, the Sudoku stamp.
 ## Round 3 (2026-10-20)
 
 Done (checked in `tests/fx-more.js`):
+
 - Dots and Boxes, the night over the city. Two searchlights sweep the sky
   from behind the skyline, three sets of stars twinkle and three sets of the
   skyline's own windows go dark and light again, each on its own slow beat. A

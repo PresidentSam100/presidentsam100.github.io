@@ -81,7 +81,7 @@ Controls:
 ## Runtime files (loaded by the browser)
 
 | File | Role |
-|---|---|
+| --- | --- |
 | `index.html` | the page: menu, HUD, overlays, touch controls |
 | `game.js` | page shell (menus, overlays, input routing, sound, gamepads) and Classic / 2-Player |
 | `temple-art.js` | the temple look shared by every mode: stone serpents, floors, walls, traps, items, the boss |

@@ -15,7 +15,7 @@ or the window is away.
 ## Runtime files (loaded by the browser)
 
 | File | Role |
-|---|---|
+| --- | --- |
 | `index.html` | the game page |
 | `game.js` | input, level flow, save/restore (`tileMaze.v1`) |
 | `engine.js` | pure move resolution: shared with the dev tools below |
