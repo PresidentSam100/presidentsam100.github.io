@@ -182,7 +182,6 @@ html.fx-on:not(.sv-paused) .grid.enemy::after { animation-play-state: running !i
    moves up by that, --gs-cap from motion-toggle.js, to the middle of its row
    or column) */
 .chead, .rhead { color: var(--label); font-size: 0.8rem; font-weight: 700; display: grid; place-items: center; position: relative; top: calc(var(--gs-cap, 0) * 1em); }
-.corner { }
 .cell {
   position: relative; aspect-ratio: 1; display: grid; place-items: center;
   font-size: 0.85rem; font-weight: 700; color: transparent;   /* the ✕ / • marks are drawn instead */

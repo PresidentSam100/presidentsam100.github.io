@@ -86,7 +86,8 @@ body { isolation: isolate; }
   background: repeating-conic-gradient(from 225deg, rgba(40, 32, 20, 0.8) 0 2deg, transparent 2deg 27deg);
   -webkit-mask: radial-gradient(closest-side, transparent 0 72%, #000 74% 98%, transparent 100%), conic-gradient(from 135deg, transparent 0 90deg, #000 90deg);
   -webkit-mask-composite: source-in;
-  mask: radial-gradient(closest-side, transparent 0 72%, #000 74% 98%, transparent 100%) intersect, conic-gradient(from 135deg, transparent 0 90deg, #000 90deg);
+  mask: radial-gradient(closest-side, transparent 0 72%, #000 74% 98%, transparent 100%), conic-gradient(from 135deg, transparent 0 90deg, #000 90deg);
+  mask-composite: intersect;
 }
 .wallgauge i {
   position: absolute; left: 50%; top: 50%; width: 2px; height: 18px; margin-left: -1px; border-radius: 1px;
