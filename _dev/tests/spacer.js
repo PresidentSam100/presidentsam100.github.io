@@ -126,6 +126,31 @@ module.exports = async ({ browser, base, check, lib }) => {
     await c.close();
   }
 
+  // ---- the whole cabinet fits the window's height too, with no scrollbar:
+  // laptop windows under 900px tall (the cabinet takes 140px round the
+  // screen), short upright phones and phones on their side; the marquee is
+  // never under the corner buttons, and on a phone nothing of the cabinet is
+  const touchCtx = (w, h) => ({ viewport: { width: w, height: h }, isMobile: true, hasTouch: true });
+  for (const [label, opts] of [["1707x890", { viewport: { width: 1707, height: 890 } }], ["1536x730", { viewport: { width: 1536, height: 730 } }],
+    ["1366x657", { viewport: { width: 1366, height: 657 } }], ["1280x600", { viewport: { width: 1280, height: 600 } }],
+    ["phone 320x568", touchCtx(320, 568)], ["phone 375x553", touchCtx(375, 553)], ["phone 360x560", touchCtx(360, 560)], ["phone 390x664", touchCtx(390, 664)],
+    ["Pixel 7 sideways", devices["Pixel 7 landscape"]], ["phone 844x390 sideways", touchCtx(844, 390)]]) {
+    const c = await lib.newContext(browser, opts);
+    p = await lib.open(c, base, "games/spacer/");
+    await p.waitForSelector(".gs-corner");
+    const s = await p.evaluate(() => {
+      const box = (e) => e.getBoundingClientRect(), cab = box(document.getElementById("cabinet")), mq = box(document.getElementById("marquee")), sc = box(document.getElementById("screen"));
+      const meets = (a, b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+      const corner = Array.from(document.querySelectorAll(".nav-back-games, .gs-corner")).map(box);
+      return { inner: innerHeight, scrollH: document.documentElement.scrollHeight, cabTop: Math.round(cab.top), cabBottom: Math.round(cab.bottom), ratio: +(sc.width / sc.height).toFixed(3),
+        corners: corner.length, overMarquee: corner.some((r) => meets(r, mq)), overCabinet: corner.some((r) => meets(r, cab)), phone: matchMedia("(pointer: coarse)").matches };
+    });
+    check("spacer, " + label + ": the whole cabinet fits the window's height with no scrollbar, its marquee clear of the corner buttons (on a phone the whole cabinet)",
+      s.scrollH <= s.inner && s.cabTop >= 0 && s.cabBottom <= s.inner && Math.abs(s.ratio - 448 / 576) < 0.01 && s.corners === 2 && !s.overMarquee && !(s.phone && s.overCabinet), s);
+    await done(p, "height, " + label);
+    await c.close();
+  }
+
   // ---- on a phone the title's pickers are the touch buttons; a tap on the screen starts
   let c = await lib.newContext(browser, devices["Pixel 7"]);
   p = await lib.open(c, base, "games/spacer/");

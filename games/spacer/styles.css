@@ -13,6 +13,7 @@ html, body {
   font-family: "Oxanium", "Courier New", monospace;
   display: flex;
   align-items: center;
+  align-items: safe center;   /* (a window too short for the cabinet scrolls to its top instead of cutting it off) */
   justify-content: center;
   user-select: none;
 }
@@ -51,6 +52,7 @@ html.fx-on body:not(.sp-held) #sky i:nth-child(n) { animation-play-state: runnin
 #marquee {
   font-weight: bold;
   font-size: 30px;
+  line-height: 38px;   /* (set, not the font's own, so the cabinet's height round the screen is the same in any face) */
   letter-spacing: 6px;
   margin-bottom: 12px;
   color: #ff3b5c;
@@ -64,12 +66,15 @@ html.fx-on body:not(.sp-held) #sky i:nth-child(n) { animation-play-state: runnin
   image-rendering: pixelated;
   box-shadow: 0 0 24px rgba(24, 224, 255, 0.25);
   /* scale up from the native 448x576 while keeping the aspect ratio crisp;
-     height-driven so it stays centred and never overflows the viewport. The
-     height is capped by the width too (less 44px: the cabinet's padding and
-     borders take 40), so a narrow screen shrinks the screen instead of
+     height-driven so it stays centred and never overflows the viewport: the
+     cabinet takes 140px round the screen (its padding and borders, the
+     marquee, the key row), and 12px are left clear above and below it, so a
+     laptop window of any height shows the whole cabinet with no scrollbar.
+     The height is capped by the width too (less 44px: the cabinet's padding
+     and borders take 40), so a narrow screen shrinks the screen instead of
      squashing it, as capping only the width did */
   aspect-ratio: 448 / 576;
-  height: min(760px, 88vh, calc(min(94vw, 100vw - 44px) * 576 / 448));
+  height: min(760px, calc(100vh - 164px), calc(min(94vw, 100vw - 44px) * 576 / 448));
   width: auto;
 }
 
@@ -160,8 +165,35 @@ html.fx-on body:not(.sp-held) #sky i:nth-child(n) { animation-play-state: runnin
 .tbtn:active { background: #3a2f90; }
 .tbtn.fire { color: #ff6b8a; border-color: #7a2f55; }
 
+/* On a phone the touch buttons take the key row's place, and the cabinet
+   takes 164px round the screen. The corner buttons span the top of an
+   upright phone, so the cabinet stays below them (50px clear above it, 8px
+   below), of the height the browser's bars leave where it can tell. */
 @media (pointer: coarse) {
+  body { padding: 50px 0 8px; }
   #touch-controls { display: flex; }
   #controls { display: none; }
-  #screen { height: min(760px, 66vh, calc(min(94vw, 100vw - 44px) * 576 / 448)); touch-action: none; }
+  #screen { height: min(760px, 66vh, calc(100vh - 222px), calc(min(94vw, 100vw - 44px) * 576 / 448)); touch-action: none; }
+  #screen { height: min(760px, 66vh, calc(100dvh - 222px), calc(min(94vw, 100vw - 44px) * 576 / 448)); }
+}
+/* A short phone closes the cabinet up round the screen (128px: less padding
+   above and below, closer spacing, shorter touch buttons), so the screen
+   keeps its size below the corner buttons. */
+@media (pointer: coarse) and (max-height: 652px) {
+  #cabinet { padding: 10px 18px 12px; }
+  #marquee { margin-bottom: 6px; }
+  #touch-controls { margin-top: 8px; }
+  .tbtn { height: 50px; }
+  #screen { height: min(760px, 66vh, calc(100vh - 186px), calc(min(94vw, 100vw - 44px) * 576 / 448)); }
+  #screen { height: min(760px, 66vh, calc(100dvh - 186px), calc(min(94vw, 100vw - 44px) * 576 / 448)); }
+}
+/* A phone on its side: the cabinet sits between the corner buttons, so it
+   keeps only 4px clear above and below, and closes up further (122px), so
+   the whole screen and the buttons fit with no scrolling. */
+@media (pointer: coarse) and (max-height: 480px) {
+  body { padding: 4px 0; }
+  #cabinet { padding: 8px 18px 10px; }
+  .tbtn { height: 48px; }
+  #screen { height: min(760px, calc(100vh - 130px), calc(min(94vw, 100vw - 44px) * 576 / 448)); }
+  #screen { height: min(760px, calc(100dvh - 130px), calc(min(94vw, 100vw - 44px) * 576 / 448)); }
 }
