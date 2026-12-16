@@ -1111,7 +1111,7 @@
       ROT[t][0].forEach(function (cc) { A.cell(g, offx + cc[0] * s, offy + cc[1] * s, s, t); });
     }
     box(lx, ty, sq, Math.min(sq, mini * 2.6 + 22), "HOLD");
-    if (mael.hold) drawMini(mael.hold, lx + (sq - mini * 4) / 2, ty + 18, mini);
+    if (mael.held) drawMini(mael.held, lx + (sq - mini * 4) / 2, ty + 18, mini);
     box(rx, ty, sq, sq, "NEXT");
     var q = mael.queue, step = (sq - 22) / 3;
     for (var i = 0; i < 3; i++) if (q[i]) drawMini(q[i], rx + (sq - mini * 4) / 2, ty + 18 + i * step, Math.min(mini, step / 2.4));

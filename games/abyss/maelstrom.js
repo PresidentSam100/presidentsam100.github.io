@@ -332,11 +332,13 @@
       return changed;
     }
 
+    // (hold() is the action and `held` the piece it keeps: an object takes a
+    // name once, so a getter called hold would replace the action)
     return {
       start: start, update: update, move: move, rotate: rotate, soft: soft, hard: hard, hold: doHold, turn: turn,
       ghostY: ghostY, openArms: openArms, fits: fits,
       get top() { return top; }, get juggle() { return juggle; }, get over() { return over; }, get turning() { return turning; }, get nextArm() { return nextArm; },
-      get clearing() { return clearing; }, get hold() { return hold; }, get canHold() { return canHold; },
+      get clearing() { return clearing; }, get held() { return hold; }, get canHold() { return canHold; },
       get queue() { refill(); return queue; }, get grid() { return grid; }, get open() { return open; },
       piece: function (k) { return pcs[k == null ? top : k]; },
       pieces: function () { return pcs.slice(); },

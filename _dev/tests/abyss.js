@@ -889,4 +889,42 @@ module.exports = async ({ browser, base, check, lib }) => {
     check("abyss: every piece (I J L O S T Z and Krill's four, and one after a hold) shows whole as it comes in, a row lower at once, on the row above the well or in it and clear of the score box (320x568, 360x640, 375x553, 390x664, 844x390, 1280x900, 1366x657, 1280x600); with the well's top row taken it stays up and the run goes on",
       bad.length === 0, bad.length ? bad : seen);
   }
+
+  // ---- Maelstrom's hold: C (or Shift, or the pad's ⊞) puts the piece in
+  // play in the HOLD box and the next one comes in; a second hold does
+  // nothing until a piece has landed; after that a hold swaps the piece in
+  // play with the held one. (The board's action is hold(); what it holds is
+  // `held`: one name for both left the action out of reach.)
+  {
+    const holdAt = async (label, opts, press) => {
+      const c = await lib.newContext(browser, opts);
+      const q = await lib.open(c, base, "games/abyss/", { before: async (pg) => { await pg.addInitScript(STEPPED); await lib.injectScript(pg, "games/abyss/game.js", [HOOK]); } });
+      const look = () => q.evaluate(() => { const B = Abyss.board(), pc = B.piece(); return { t: pc ? pc.t : null, held: B.held === undefined ? "(none)" : B.held, can: B.canHold }; });
+      await q.evaluate(() => { __frames(2); Abyss.start("maelstrom"); __frames(2); });
+      const start = await look(), queued = await q.evaluate(() => Abyss.board().queue[0]);
+      await press(q); await q.evaluate(() => __frames(2));
+      const first = await look();
+      await press(q); await q.evaluate(() => __frames(2));
+      const again = await look();
+      const r = { label, start, queued, first, again };
+      if (label === "desktop") {
+        // land it, wait out the turn to the next arm, then hold again: a swap
+        await q.keyboard.press("Space"); await q.evaluate(() => __frames(120));
+        r.inPlay = await look();
+        await press(q); await q.evaluate(() => __frames(2));
+        r.swap = await look();
+      }
+      r.errs = q.errs.slice();
+      await c.close();
+      return r;
+    };
+    const desk = await holdAt("desktop", {}, (q) => q.keyboard.press("KeyC"));
+    check("abyss, Maelstrom: C holds the piece in play (the next one comes in, the HOLD box has it), a second C does nothing until a piece lands, and then C swaps the piece in play with the held one; no page errors",
+      desk.start.t && desk.start.held === null && desk.first.held === desk.start.t && desk.first.t === desk.queued && desk.first.can === false &&
+      desk.again.t === desk.first.t && desk.again.held === desk.first.held &&
+      desk.inPlay.t && desk.inPlay.can === true && desk.swap.t === desk.start.t && desk.swap.held === desk.inPlay.t && desk.swap.can === false && desk.errs.length === 0, desk);
+    const phone = await holdAt("phone", devices["Pixel 7"], (q) => q.tap("#p-hold"));
+    check("abyss, Maelstrom on a phone: the pad's ⊞ holds the piece in play (the next one comes in, the HOLD box has it), and a second tap does nothing; no page errors",
+      phone.start.t && phone.start.held === null && phone.first.held === phone.start.t && phone.first.t === phone.queued && phone.again.t === phone.first.t && phone.again.held === phone.first.held && phone.errs.length === 0, phone);
+  }
 };
