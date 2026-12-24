@@ -387,6 +387,37 @@ module.exports = async ({ browser, base, check, lib }) => {
     await q.close(); await c.close();
   }
 
+  // ---- the stamp moves with its pipe to the fraction of a pixel: on a pipe
+  // sliding slowly up or down (a moving pipe near the end of its swing) text
+  // drawn straight onto the canvas stood still, then jumped a pixel to catch
+  // up, so the stamp jerked against the tube. Drawn at the game's own scale a
+  // quarter of a unit lower each time, its ink goes down about a quarter each
+  // time: never held, never a jump
+  {
+    const sctx = await lib.newContext(browser);
+    const q = await lib.open(sctx, base, "games/flappy-world/", fxOff(false));
+    await q.waitForTimeout(600);
+    const steps = await q.evaluate(() => {
+      const k = document.querySelector("canvas").width / CANVAS_W, W = Math.round(120 * k), H = Math.round(120 * k);
+      const c = document.createElement("canvas"); c.width = W; c.height = H; const g = c.getContext("2d");
+      const L = stampLayout(g), at = [];
+      for (let i = 0; i <= 8; i++) {
+        g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = "#fff"; g.fillRect(0, 0, W, H);
+        g.setTransform(k, 0, 0, k, 0, 0);
+        pipeStamp(g, 60, 60 + i * 0.25, PIPE_GREEN, L);
+        const d = g.getImageData(0, 0, W, H).data; let sw = 0, sy = 0;
+        for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const j = (y * W + x) * 4, w = 765 - (d[j] + d[j + 1] + d[j + 2]); sw += w; sy += w * y; }
+        at.push(sy / sw / k);
+      }
+      return at.slice(1).map((v, i) => +(v - at[i]).toFixed(3));
+    });
+    const sum = steps.reduce((a, b) => a + b, 0);
+    check("flappy-world: the pipe stamp moves with its pipe to the fraction of a pixel (never held, never a jump)",
+      steps.every((s) => s > 0.04 && s < 0.46) && Math.abs(sum - 2) < 0.2, steps);
+    await done(q, "stamp tracking");
+    await sctx.close();
+  }
+
   // ---- the page's own clouds, in the sky beside the canvas: with Visual FX
   // on they drift left, held while paused and moving again once Restart
   // starts the flight over; with FX off they sit where the page always had
@@ -461,9 +492,17 @@ module.exports = async ({ browser, base, check, lib }) => {
     await q.clock.pauseAt(await q.evaluate(() => Date.now()) + 500);
     const look = () => q.evaluate(() => game.bird.y);
     const flip = () => q.evaluate(() => document.querySelector(".rm-toggle").click());
-    // (on until the bob is well away from level, so a hold mid-bob would show)
     await q.clock.runFor(7000);
-    for (let k = 0; k < 30 && Math.abs((await look()) - 256) < 7; k++) await q.clock.runFor(60);
+    // (the bob, over a whole swing: small, so the bird, about 16 px each way
+    // from its middle, stays clear of the title's ribbon, down to y 233.5 with
+    // its outline, and of the card, from y 286.5)
+    const ys = [];
+    for (let k = 0; k < 46; k++) { ys.push(await look()); await q.clock.runFor(50); }
+    const lo = Math.min(...ys), hi = Math.max(...ys);
+    check("flappy-world: the menu's bird bobs a little, clear of the title's ribbon above it and the card below it",
+      hi - lo > 4 && hi - lo <= 10.5 && lo - 16 >= 234 && hi + 16 <= 286, { lo, hi });
+    // (on until the bob is away from level, so a hold mid-bob would show)
+    for (let k = 0; k < 30 && Math.abs((await look()) - 261) < 3; k++) await q.clock.runFor(60);
     const a = await look();
     await flip(); await q.clock.runFor(100);
     const b = await look();
@@ -472,7 +511,7 @@ module.exports = async ({ browser, base, check, lib }) => {
     await flip(); await q.clock.runFor(1500);
     const on = await look();
     check("flappy-world: Visual FX turned off on the way rests the menu's hovering bird level in its spot (not held mid-bob), still there; on again it hovers on",
-      Math.abs(a - 256) >= 7 && b === 256 && held === 256 && on !== 256, { a, b, held, on });
+      Math.abs(a - 261) >= 3 && b === 261 && held === 261 && on !== 261, { a, b, held, on });
     const boo = await q.evaluate(() => {
       const flip = () => document.querySelector(".rm-toggle").click(), b = new Boo(100, 100);
       b.update(0.4, 300, 300, 0); const s1 = b.scale;

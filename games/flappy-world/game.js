@@ -15,6 +15,7 @@ const BASE_SCROLL = 200;
 const MAX_SCROLL = 480;
 const PIPE_W = 70;
 const PIPE_GAP = 180;
+const HOVER_BOB = 5;        // how far the hovering bird bobs up and down, px
 
 // ============================================================
 // UTILITY FUNCTIONS
@@ -346,24 +347,41 @@ function stampLayout(ctx) {
   });
   return { lines, h: lines[0].cap + STAMP_GAP + lines[1].cap };
 }
+// The stamp is painted once (for each pipe colour, and again when the game's
+// font comes in or the screen's sharpness changes) onto an offscreen picture,
+// and the picture is what each pipe draws. Text drawn straight onto the
+// canvas lands on whole pixels, so on a pipe sliding slowly up or down it
+// stood still and then jumped a pixel to catch up; a picture moves with the
+// pipe to the fraction of a pixel, as its tube and cap do.
+const STAMP_PAD = 3;
+const stampPictures = new Map();
+function stampPicture(pal, L) {
+  const key = pal.dark + '|' + pal.hi + '|' + ART_K + '|' + L.lines.map((ln) => ln.w.toFixed(2) + ':' + ln.cap.toFixed(2)).join(',');
+  let pic = stampPictures.get(key);
+  if (pic) return pic;
+  pic = offscreen(STAMP_W + STAMP_PAD * 2, L.h + STAMP_PAD * 2 + 1);
+  const g = pic.getContext('2d'), cx = pic.w / 2;
+  g.textAlign = 'center';
+  g.textBaseline = 'alphabetic';
+  let y = STAMP_PAD;
+  for (const ln of L.lines) {
+    y += ln.cap;
+    g.font = ln.size + 'px ' + FONT;
+    g.fillStyle = pal.hi;
+    g.globalAlpha = 0.55; g.fillText(ln.text, cx, y + 1, STAMP_W);
+    g.fillStyle = pal.dark;
+    g.globalAlpha = 0.82; g.fillText(ln.text, cx, y, STAMP_W);
+    y += STAMP_GAP;
+  }
+  if (stampPictures.size > 16) stampPictures.clear();   // (old fonts' and sharpnesses' pictures)
+  stampPictures.set(key, pic);
+  return pic;
+}
 // (cx, cy): the stamp's middle; pal: the pipe's colours; L: stampLayout's
 // lines. Returns where it went, in canvas units (the tests read it).
 function pipeStamp(ctx, cx, cy, pal, L) {
-  ctx.save();
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'alphabetic';
-  let y = cy - L.h / 2, w = 0;
-  for (const ln of L.lines) {
-    y += ln.cap;
-    ctx.font = ln.size + 'px ' + FONT;
-    w = Math.max(w, ln.w);
-    ctx.fillStyle = pal.hi;
-    ctx.save(); ctx.globalAlpha *= 0.55; ctx.fillText(ln.text, cx, y + 1, STAMP_W); ctx.restore();
-    ctx.fillStyle = pal.dark;
-    ctx.save(); ctx.globalAlpha *= 0.82; ctx.fillText(ln.text, cx, y, STAMP_W); ctx.restore();
-    y += STAMP_GAP;
-  }
-  ctx.restore();
+  const pic = stampPicture(pal, L), w = Math.max(L.lines[0].w, L.lines[1].w);
+  ctx.drawImage(pic, cx - pic.w / 2, cy - L.h / 2 - STAMP_PAD, pic.w, pic.h);
   return { text: STAMP_LINES.join(' '), size: Math.min(L.lines[0].size, L.lines[1].size), x: cx - w / 2, y: cy - L.h / 2, w, h: L.h + 1 };
 }
 
@@ -392,7 +410,9 @@ class Bird {
     const bx = pos ? pos.x : 120;
     const by = pos ? pos.y : 400;
     this.x = bx;
-    this.y = by + (reducedMotion() ? 0 : Math.sin(t * 3) * 14);   // no bob with Visual FX off
+    // (a small bob: on the menu it hovers in the 54px between the ribbon and the
+    // card, about 30px tall itself, and a bigger one flew into both)
+    this.y = by + (reducedMotion() ? 0 : Math.sin(t * 3) * HOVER_BOB);   // no bob with Visual FX off
     this.flapTime += dt * 10;
   }
 
@@ -2364,8 +2384,9 @@ class Game {
 
     // On menu / game-over / info: bird hovers, world stays still, no obstacles spawn
     if (this.gameState === 'MENU' || this.gameState === 'GAMEOVER' || this.gameState === 'INFO') {
-      // On the menu the bird hovers in its own spot, between the title and the card
-      const hoverPos = (this.gameState === 'MENU') ? { x: 240, y: 256 } : null;
+      // On the menu the bird hovers in its own spot, on the middle of the room
+      // between the title's ribbon (down to y 233) and the card (from y 288)
+      const hoverPos = (this.gameState === 'MENU') ? { x: 240, y: 261 } : null;
       this.bird.idle(dt, this.blinkTimer, hoverPos);
       this.background.update(dt, BASE_SCROLL * 0.3);
       this.particles.update(dt);
