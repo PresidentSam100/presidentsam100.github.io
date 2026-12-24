@@ -55,6 +55,7 @@ const CARDS = {
   "hash/": [["#ovBtn", "Space or Enter"], ["#ovMenu", "⌫"]],
   "jam-jar/": [["#againBtn", "Space or Enter"], ["#modesBtn", "⌫"]],
   "dr-mr/": [["#again", "Space or Enter"], ["#to-menu", "⌫"]],
+  "keepy-uppy/": [["#again", "Space or Enter"], ["#to-menu", "⌫"]],
   "potting-shed/editor.html": [["#ed-test", "T"], ["#ed-check", "C"], ["#ed-save", "S"], ["#ed-new", "N"], ["#ed-play", "G"], ["#ed-share", "L"], ["#ed-export", "E"], ["#ed-import", "I"], ["#ed-frame", "B"], ["#ed-io-close", "Esc"], ["#ed-io-copy", "Ctrl+C"], ["#ed-io-load", "Ctrl+Enter"]],
   "steamfitter/": [["#againBtn", "Space or Enter"]],
   "salvo/": [["#againBtn", "Space or Enter"]],
@@ -165,6 +166,8 @@ module.exports = async ({ browser, base, check, lib }) => {
   // ---- Sudoku: U undoes, ? takes a hint, F2 is New puzzle (which wants a second press)
   {
     const p = await lib.open(ctx, base, "games/sudoku/");
+    // (it opens on the menu: Enter plays the picked level)
+    await p.keyboard.press("Enter"); await p.waitForSelector("#board .c.given", { timeout: 20000 });
     const st = () => p.evaluate(() => ({ filled: document.querySelectorAll("#board .cell.user, #board .cell.given, #board .cell.hinted").length, hints: document.getElementById("hintBadge").textContent, hintShown: !document.getElementById("hintBadge").hidden, newText: document.getElementById("newBtn").textContent, undoOff: document.getElementById("undoBtn").disabled }));
     const s0 = await st();
     await p.keyboard.press("?"); await settle(p);

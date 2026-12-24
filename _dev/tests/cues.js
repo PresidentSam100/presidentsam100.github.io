@@ -75,6 +75,7 @@ module.exports = async ({ browser, base, check, lib }) => {
   // ---- Sudoku: the hint's ring stays drawn for its second
   {
     const p = await open("sudoku", true);
+    await p.click("#play");   // (it opens on the menu)
     // (the puzzle comes from a worker: until it's in, Hint has nothing to point at)
     await p.waitForFunction(() => document.querySelector(".c.given"), null, { timeout: 15000 }).catch(() => {});
     const s = await p.evaluate(() => { document.getElementById("hintBtn").click(); const c = document.querySelector(".c.hinted"); if (!c) return null; const cs = getComputedStyle(c, "::after"); return { op: cs.opacity, name: cs.animationName }; });

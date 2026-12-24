@@ -64,6 +64,7 @@ module.exports = async ({ browser, base, check, lib }) => {
     ["stone-garden", "stone-garden/", async (p) => { await p.evaluate(() => StoneGarden.start()); await p.waitForTimeout(150); if (await active(p)) throw new Error("stone-garden: active before a stone"); await p.evaluate(() => StoneGarden.play(19)); }],
     ["sowing", "sowing/", async (p) => { await p.evaluate(() => Sowing.start()); await p.waitForTimeout(150); if (await active(p)) throw new Error("sowing: active before a sowing"); await p.evaluate(() => Sowing.play(2)); }],
     ["mesa-drift", "mesa-drift/", async (p) => { await p.evaluate(() => MesaDrift.start("calm")); await p.waitForTimeout(150); if (await active(p)) throw new Error("mesa-drift: active on the ground"); await p.evaluate(() => MesaDrift.hold("burn", true)); await p.waitForTimeout(400); await p.evaluate(() => MesaDrift.hold("burn", false)); }],
+    ["keepy-uppy", "keepy-uppy/", async (p) => { await p.evaluate(() => KeepyUppy.start("2d")); await p.waitForTimeout(150); if (await active(p)) throw new Error("keepy-uppy: active before a bounce"); await p.evaluate(() => KeepyUppy.catchNext()); }],
     ["rose-window", "rose-window/", async (p) => { await p.evaluate(() => RoseWindow.start("pilgrimage")); await p.waitForTimeout(200); if (await active(p)) throw new Error("rose-window: active before the light is sent"); await p.evaluate(() => RoseWindow.launch()); }],
     ["orbits", "orbits/", async (p) => { await p.evaluate(() => { Orbits.start(0); Orbits.restart(); Orbits.setPush(1150, 130); }); await p.waitForTimeout(150); if (await active(p)) throw new Error("orbits: active before a launch"); await p.evaluate(() => Orbits.launch()); }],
     ["buzz-wire", "buzz-wire/", async (p) => { await p.evaluate(() => BuzzWire.start(0)); await p.waitForTimeout(150); if (await active(p)) throw new Error("buzz-wire: active before the ring is picked up"); const pt = await p.evaluate(() => { const r = BuzzWire.run(); return BuzzWire.screen(r.x, r.y); }); await p.mouse.move(pt[0], pt[1]); await p.mouse.down(); await p.mouse.up(); }],
@@ -177,6 +178,8 @@ module.exports = async ({ browser, base, check, lib }) => {
   // ---- Sudoku saves itself, so it never asks
   {
     const p = await lib.open(ctx, base, "games/sudoku/");
+    // (it opens on the menu: Play prints the puzzle, and a hint fills a square in)
+    await p.click("#play"); await p.waitForSelector("#board .c.given", { timeout: 20000 });
     await p.waitForTimeout(300); await p.click("#hintBtn"); await p.waitForTimeout(200);
     check("sudoku: never asks (the puzzle saves itself)", (await active(p)) === false, null);
     await done(p, "sudoku");

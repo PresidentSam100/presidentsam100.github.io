@@ -42,7 +42,7 @@ const MENUS = {
   "klondike/": { keys: ["t", "d"] },
   "logicgate/": { keys: ["2", "1"] },
   "minesweeper/": { keys: ["1", "2", "3", "4"] },       // (the tabs' C / D / E leave the page: below)
-  "sudoku/": { keys: ["e", "d", "h", "x"] },
+  "sudoku/": { keys: ["e", "d", "h", "x"], enter: true },
   "darkroom/": { keys: ["d"] },
   "patchword/": { keys: ["1", "2", "3"], enter: true },
   "typetwo/": { keys: ["1", "2", "3"] },                // (◂ ▸ step through the modes too, and Enter starts: the game's own keys)
