@@ -163,7 +163,7 @@ module.exports = async ({ browser, base, check, lib }) => {
   await s.pg.evaluate(() => Mahjong.undoNow());
   const afterUndo = await s.pg.evaluate(() => ({ bar: !!(document.getElementById("hud-stuck") || {}).offsetParent, note: document.getElementById("hud-pairs").textContent }));
   check("mahjong: after Undo on a dead board, the way-out actions go and the pairs count is back",
-    s.bar.deal && !afterUndo.bar && /pairs open/.test(afterUndo.note), { before: s.bar, afterUndo });
+    s.bar.deal && !afterUndo.bar && /^\d+ pairs? open/.test(afterUndo.note), { before: s.bar, afterUndo });
   await done(s.pg, "dead undo");
   // Daily: New deal is today's deal again, so it asks "Start over?" (Esc keeps
   // the board); give up asks "Quit this game?", Enter goes to the menu and records nothing
@@ -847,6 +847,37 @@ module.exports = async ({ browser, base, check, lib }) => {
       on.a.length >= 3 && on.a.every((p) => p.shown && p.name === "mj-petal") && on.a.map((p) => p.at).join() !== on.b.map((p) => p.at).join() && !!on.held && on.held.paused && on.held.still, { a: on.a, held: on.held });
     check("mahjong, Visual FX off: no petals in the air, the branch as it was", off.a.length >= 3 && off.a.every((p) => !p.shown), off.a);
     check("mahjong (petals): no page errors", on.errs.length === 0 && off.errs.length === 0, [on.errs, off.errs]);
+  }
+
+  // ---- a deal stands on the middle of the room between the HUD and the foot
+  // of the window: as much desk above its tiles as below them (the bottom
+  // row's side, about 6 px, counted with its tile), on a laptop, a desktop,
+  // a phone and a short window, for the Turtle and for Twin Peaks, the one
+  // shorter than the grid
+  {
+    const { devices } = require("@playwright/test");
+    const sizes = [["1707x870", { viewport: { width: 1707, height: 870 } }], ["1280x900", { viewport: { width: 1280, height: 900 } }],
+      ["1280x600", { viewport: { width: 1280, height: 600 } }], ["Pixel 7", devices["Pixel 7"]]];
+    const bad = [], seen = [];
+    for (const [name, opt] of sizes) {
+      const c = await lib.newContext(browser, opt);
+      const q = await lib.open(c, base, "games/mahjong/");
+      for (const id of ["turtle", "peaks"]) {
+        // (picked on the menu, then dealt)
+        await q.evaluate((id) => { Mahjong.toMenu(); document.querySelectorAll("#pick-layout .lt")[Mahjong.layouts().findIndex((l) => l.id === id)].click(); Mahjong.start("classic"); }, id);
+        await q.waitForTimeout(250);
+        const m = await q.evaluate(() => {
+          const tiles = [...document.querySelectorAll("#board .tile")].map((e) => e.getBoundingClientRect());
+          const hud = document.getElementById("hudline").getBoundingClientRect();
+          const top = Math.min(...tiles.map((t) => t.top)), bot = Math.max(...tiles.map((t) => t.bottom)) + 6;
+          return { layout: Mahjong.layout(), above: Math.round(top - hud.bottom), below: Math.round(innerHeight - bot), scroll: document.documentElement.scrollHeight > innerHeight + 1 };
+        });
+        seen.push(name + " " + m.layout + " " + m.above + "/" + m.below);
+        if (Math.abs(m.above - m.below) > 8 || m.above < 6 || m.scroll) bad.push({ name, m });
+      }
+      await c.close();
+    }
+    check("mahjong: a deal stands on the middle of the room under the HUD, as much desk above it as below, no scroll: " + seen.join(", "), bad.length === 0, bad);
   }
 
   // the desk maker's gilt stamp, SAM LU, at the desk's near edge (bottom

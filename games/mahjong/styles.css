@@ -82,7 +82,9 @@ body {
 .hud-stuck button { border-color: var(--gold); }
 
 /* ---- the tiles ---------------------------------------------------------- */
-#board { position: relative; flex: 1; margin: 6px auto 14px; }
+/* (as tall as the grid the layouts are drawn on; game.js layout() sets its
+   top margin so the grid stands on the middle of the room under the HUD) */
+#board { position: relative; flex: none; margin: 6px auto 0; }
 
 button.tile {
   position: absolute;

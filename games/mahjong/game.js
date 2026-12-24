@@ -587,9 +587,20 @@
     TH = Math.round(TW * 1.32);
     var zOff = Math.max(3, Math.round(TW * 0.12));
     buildFaces(TW - 4, TH - 4);
-    var board = $("board");
+    var board = $("board"), boardH = 8 * TH + 4 * zOff + 8;
     board.style.width = (15 * TW + 4 * zOff) + "px";
-    board.style.height = (8 * TH + 4 * zOff + 8) + "px";
+    board.style.height = boardH + "px";
+    // The grid stands on the middle of the room between the HUD and the foot
+    // of the window. Every layout fills the grid's height (Twin Peaks, shorter,
+    // stands on its middle), so each is as far from the HUD as from the foot:
+    // what's centred is the band the tiles take, from the top row's top to the
+    // bottom row's side under it, not the board's box, which also has room on
+    // its foot for the raised layers (that only ever go up). Never closer than
+    // 6 px to the HUD, and the box never past the foot.
+    var flowTop = $("hudline").hidden ? 0 : $("hudline").offsetHeight;
+    var bandTop = 4, bandBot = 8 * TH + 8;
+    var want = (chromeTop + vh) / 2 - (bandTop + bandBot) / 2 - flowTop;
+    board.style.marginTop = Math.round(Math.max(6, Math.min(want, vh - flowTop - boardH))) + "px";
     Object.keys(els).forEach(function (i) {
       i = +i;
       var p = pos[i], el = els[i];
