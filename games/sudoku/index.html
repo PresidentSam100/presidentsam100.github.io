@@ -79,18 +79,16 @@
         <button class="tool" id="notesBtn" type="button" aria-pressed="false" title="Pencil marks (N)" aria-keyshortcuts="N" data-gs-key="N"><span class="ti">&#x270E;&#xFE0E;</span>Pencil<b class="badge" id="notesBadge">off</b></button>
         <button class="tool" id="hintBtn" type="button" title="Hint (?)" aria-keyshortcuts="?" data-gs-key="?"><span class="ti">&#x261E;&#xFE0E;</span>Hint<b class="badge" id="hintBadge" hidden>0</b></button>
       </div>
-      </div>
-
-      <div class="side side-l">
-      <div class="levels" role="group" aria-label="Difficulty">
-        <button class="lvl" type="button" data-level="easy"><span class="stars" aria-hidden="true">&#x2605;<i>&#x2605;&#x2605;&#x2605;</i></span><span class="lvl-name">Easy</span><small>warm-up</small></button>
-        <button class="lvl" type="button" data-level="medium"><span class="stars" aria-hidden="true">&#x2605;&#x2605;<i>&#x2605;&#x2605;</i></span><span class="lvl-name">Medium</span><small>fewer clues</small></button>
-        <button class="lvl" type="button" data-level="hard"><span class="stars" aria-hidden="true">&#x2605;&#x2605;&#x2605;<i>&#x2605;</i></span><span class="lvl-name">Hard</span><small>pairs &amp; pointing</small></button>
-        <button class="lvl" type="button" data-level="expert"><span class="stars" aria-hidden="true">&#x2605;&#x2605;&#x2605;&#x2605;</span><span class="lvl-name">Expert</span><small>wings &amp; fish</small></button>
-      </div>
 
       <div class="opts">
         <button class="btn" id="newBtn" type="button" title="New puzzle (F2)" aria-keyshortcuts="F2" data-gs-key="F2">New puzzle</button>
+      </div>
+      </div>
+
+      <div class="side side-l">
+      <!-- back to the levels (the menu): the puzzle on the board is kept, as every level's is -->
+      <div class="opts">
+        <button class="btn btn-quiet" id="menuBtn" type="button" title="Back to the levels (L)">Levels</button>
       </div>
 
       <p id="stats"></p>
@@ -126,13 +124,36 @@
           XY-Wings.
         </p>
         <p>
-          Each level keeps its own game in progress, so switching levels never
-          loses one. A solve with hints still counts for your best time, with
+          Each level keeps its own game in progress, so going back to the
+          levels and switching never loses one. A solve with hints still counts for your best time, with
           their 30 seconds each in it.
         </p>
       </details>
       </div>
     </main>
+    </div>
+
+    <!-- the levels, as every game opens on its menu: the paper's puzzle page,
+         clipped out and laid over the sheet. Back here from the Levels button
+         or the pause card's Menu; each level keeps its own puzzle going -->
+    <div class="menu" id="menu">
+      <div class="menu-card">
+        <p class="menu-kicker">The Daily Grid &middot; Puzzles &amp; Games</p>
+        <h2 class="menu-title">Sudoku</h2>
+        <p class="menu-how">
+          Fill every row, column and 3&times;3 box with the digits 1 to 9, each just once.
+          Every puzzle has one answer and never needs a guess. Each level keeps its
+          own puzzle going, so switching loses nothing.
+        </p>
+        <div class="levels" role="group" aria-label="Difficulty">
+          <button class="lvl" type="button" data-level="easy"><span class="stars" aria-hidden="true">&#x2605;<i>&#x2605;&#x2605;&#x2605;</i></span><span class="lvl-name">Easy</span><small>warm-up</small><span class="lvl-state"></span></button>
+          <button class="lvl" type="button" data-level="medium"><span class="stars" aria-hidden="true">&#x2605;&#x2605;<i>&#x2605;&#x2605;</i></span><span class="lvl-name">Medium</span><small>fewer clues</small><span class="lvl-state"></span></button>
+          <button class="lvl" type="button" data-level="hard"><span class="stars" aria-hidden="true">&#x2605;&#x2605;&#x2605;<i>&#x2605;</i></span><span class="lvl-name">Hard</span><small>pairs &amp; pointing</small><span class="lvl-state"></span></button>
+          <button class="lvl" type="button" data-level="expert"><span class="stars" aria-hidden="true">&#x2605;&#x2605;&#x2605;&#x2605;</span><span class="lvl-name">Expert</span><small>wings &amp; fish</small><span class="lvl-state"></span></button>
+        </div>
+        <button class="btn playbtn" id="play" type="button">Start Easy</button>
+        <p class="menu-bests" id="menuBests"></p>
+      </div>
     </div>
 
     <!-- the afternoon sun through a window's blinds: the slats' shadows lie

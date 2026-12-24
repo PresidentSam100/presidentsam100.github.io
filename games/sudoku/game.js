@@ -3,8 +3,9 @@
 
    - Puzzles come from engine.js, carved in worker.js so an unlucky Expert
      roll never freezes the page; the next one is pre-carved while you play.
-   - Each level keeps its own game in progress (sudoku_save_<level>), so
-     switching levels never throws one away.
+   - The page opens on the menu (the levels), as every game does; each level
+     keeps its own game in progress (sudoku_save_<level>), so going back to
+     the levels and switching never throws one away.
    - A hint fills in a square and costs 30 s on the clock; best times per
      level count every solve, hints and all.
 
@@ -63,6 +64,10 @@
   const hintBadge = $("hintBadge");
   const newBtn = $("newBtn");
   const levelBtns = Array.from(document.querySelectorAll(".lvl[data-level]"));
+  const menuEl = $("menu");
+  const playBtn = $("play");
+  const menuBestsEl = $("menuBests");
+  const menuBtn = $("menuBtn");
 
   const reduced = () => !!(window.RM_ON && window.RM_ON());
 
@@ -80,7 +85,7 @@
   let vals = new Uint8Array(81);
   let notes = new Uint16Array(81);
   const conflict = new Uint8Array(81);
-  let state = "loading";     // "loading" | "playing" | "won"
+  let state = "menu";        // "menu" | "loading" | "playing" | "won"
   let sel = -1;
   let notesMode = false;
   let undoStack = [];
@@ -894,6 +899,8 @@
         ? "\nThe " + fmt(game.hints * HINT_COST) + " your " + (game.hints === 1 ? "hint" : game.hints + " hints") + " cost stays on the clock." : ""),
       go: () => restartPuzzle(),
     },
+    // and back to the levels, which never asks: the puzzle is saved
+    menu: { ask: false, go: () => toMenu() },
     onChange: (paused) => {
       fieldEl.classList.toggle("paused", paused);
       document.body.classList.toggle("blinds-held", paused);   // (the light through the blinds holds too, styles.css)
@@ -943,7 +950,7 @@
     const t = e.target;
     if (t && (t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable ||
         (t.tagName === "INPUT" && t.type !== "checkbox"))) return;
-    if (PAUSE.isPaused()) return;
+    if (PAUSE.isPaused() || state === "menu") return;
     if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && (e.key === "z" || e.key === "Z")) {
       e.preventDefault();
       undo();
@@ -986,20 +993,71 @@
     }
   });
 
+  // ---- the menu: the levels ----------------------------------------------
+  // The page opens here, as every game does, with nothing printed and no clock
+  // running. A level's button picks it (the last one played is picked to start
+  // with); Play starts it, or picks up its puzzle where it was left: each level
+  // keeps its own save, so going back and switching loses nothing.
   levelBtns.forEach((b) => {
     b.addEventListener("click", () => {
-      const lvl = b.dataset.level;
-      if (lvl === prefs.level && state !== "won") return;
-      ensureAudio();
-      openLevel(lvl, state === "won" && lvl === prefs.level);
+      if (state !== "menu") return;
+      prefs.level = b.dataset.level;
+      savePrefs();
+      renderLevel();
+      renderStats();
+      paintMenu();
     });
   });
-  // Keys for the levels, shown on the buttons: E easy, D medium, H hard, X
-  // expert (the digits are the puzzle's own). Each level keeps its own save,
-  // so switching loses nothing.
-  // (and I opens or shuts How to play, its key on its line)
-  GameShell.menuKeys({ active: () => !PAUSE.isPaused(), groups: [{ sel: ".levels .lvl", keys: ["e", "d", "h", "x"], into: ".lvl-name" },
-    { sel: ".rules > summary", keys: ["i"], caps: false }] });
+  function paintMenu() {
+    const bests = [];
+    levelBtns.forEach((b) => {
+      const lvl = b.dataset.level, saved = loadSave(lvl), best = bestFor(lvl).get();
+      b.classList.toggle("sel", lvl === prefs.level);
+      b.querySelector(".lvl-state").textContent = saved ? "in progress, " + fmt(saved.t) : best > 0 ? "best " + fmt(best * 1000) : "";
+      if (best > 0) bests.push(LABEL[lvl] + " <b>" + fmt(best * 1000) + "</b>");
+    });
+    playBtn.textContent = (loadSave(prefs.level) ? "Resume " : "Start ") + LABEL[prefs.level];
+    menuBestsEl.innerHTML = bests.length ? "best times: " + bests.join(" · ") : "no puzzles solved yet";
+  }
+  function play() {
+    if (state !== "menu") return;
+    ensureAudio();
+    menuEl.hidden = true;
+    openLevel(prefs.level, false);
+  }
+  // Back to the levels: the puzzle saved and its clock stopped first (one
+  // still printing is kept for later); it waits on the board under the menu.
+  function toMenu() {
+    if (state === "menu") return;
+    if (PAUSE.isPaused()) PAUSE.resume();
+    save();
+    stopClock();
+    ++loadToken;
+    clearTimeout(loadingTimer);
+    loadingEl.hidden = true;
+    clearTimeout(armed);
+    armed = 0;
+    newBtn.textContent = NEW_LABEL;
+    hideStamp();
+    state = "menu";
+    sel = -1;
+    setStatus("");
+    renderAll();
+    renderLevel();
+    paintMenu();
+    menuEl.hidden = false;
+  }
+  playBtn.addEventListener("click", play);
+  menuBtn.addEventListener("click", () => toMenu());
+  menuBtn.addEventListener("mousedown", (e) => e.preventDefault());
+  // Keys on the menu, shown on the buttons: E easy, D medium, H hard, X
+  // expert, and Space or Enter plays. In a game, L goes back to the levels and
+  // I opens or shuts How to play (its key on its line); the digits and the
+  // other letters are the puzzle's own.
+  GameShell.menuKeys({ active: () => state === "menu" && !PAUSE.isPaused(),
+    groups: [{ sel: ".levels .lvl", keys: ["e", "d", "h", "x"], into: ".lvl-name" }], start: "#play", space: true });
+  GameShell.menuKeys({ active: () => state !== "menu" && !PAUSE.isPaused(),
+    groups: [{ sel: "#menuBtn", keys: ["l"] }, { sel: ".rules > summary", keys: ["i"], caps: false }] });
 
   // No confirm() dialog: its window blur would auto-pause the game.
   // A second tap within a few seconds confirms instead.
@@ -1031,5 +1089,12 @@
     weekday: "long", month: "long", day: "numeric", year: "numeric",
   });
   layout();
-  openLevel(prefs.level, false);
+  // open on the menu: the board empty, the last level played picked, and a
+  // puzzle for it carved ahead if it has none waiting, so Play is quick
+  renderAll();
+  renderLevel();
+  renderStats();
+  renderTime();
+  paintMenu();
+  if (!loadSave(prefs.level)) prefetch(prefs.level);
 })();

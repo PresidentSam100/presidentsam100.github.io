@@ -1,7 +1,11 @@
-// Sudoku's clock only runs while you can see the board: a tab that opens
-// hidden (a Ctrl+click from the games page), a saved game resumed there, or
-// a puzzle that finishes printing after you've switched away all start
-// paused, so the time isn't spent before you're there. Every row of the
+// Sudoku opens on its menu, the levels, as every game does: nothing printed,
+// no clock. A level's key picks it and Enter plays it; L and the pause card's
+// Menu go back, the puzzle kept. The dateline's page name stands on the
+// middle of the sheet, and on a laptop the tools stand one under another with
+// New puzzle under them. The clock only runs while you can see the board: a
+// puzzle played in a hidden tab (a Ctrl+click from the games page), a saved
+// game resumed there, or a puzzle that finishes printing after you've
+// switched away all start paused, so the time isn't spent before you're there. Every row of the
 // board keeps its share whatever is written in it, and the hand's 1 stands
 // on a foot, so it can't pass for its 7, the pad's counts' 1 too. A hint
 // fills in a square for 30 s on the clock, for good, and a solve with hints
@@ -17,23 +21,32 @@ module.exports = async ({ browser, base, check, lib }) => {
   }, start);
   const look = (p) => p.evaluate(() => ({ clock: document.getElementById("timer").textContent, paused: !document.querySelector(".gs-pause:not(.gs-dialog)").hidden }));
   const done = async (p, g) => { check(g + ": no page errors", p.errs.length === 0, p.errs); await p.close(); };
+  // the page opens on the menu: Play prints the picked level's puzzle (or picks up its save)
+  const playOn = async (q, t) => {
+    if (await q.evaluate(() => !document.getElementById("menu").hidden)) await q.click("#play");
+    await q.waitForSelector("#board .c.given", { timeout: t || 15000 });
+  };
 
-  // ---- opened hidden: a fresh puzzle, then the saved one on reload
+  // ---- opened hidden: the menu, nothing printed; then played there, a fresh
+  // puzzle, and the saved one on reload
   let p = await lib.open(ctx, base, "games/sudoku/", { before: hide(true) });
-  await p.waitForTimeout(1600);
+  await p.waitForTimeout(600);
+  const atMenu = await p.evaluate(() => ({ menu: !document.getElementById("menu").hidden, givens: document.querySelectorAll("#board .c.given").length, clock: document.getElementById("timer").textContent }));
+  await playOn(p, 20000); await p.waitForTimeout(1200);
   const fresh = await look(p);
-  await p.reload({ waitUntil: "domcontentloaded" }); await p.waitForTimeout(1600);
+  await p.reload({ waitUntil: "domcontentloaded" }); await playOn(p, 20000); await p.waitForTimeout(1200);
   const resumed = await look(p);
-  check("sudoku: in a tab that opens hidden the clock waits, paused (a fresh puzzle and a resumed save)",
-    fresh.clock === "0:00" && fresh.paused && resumed.clock === "0:00" && resumed.paused, { fresh, resumed });
+  check("sudoku: the page opens on the menu (nothing printed, no clock); played in a tab that's hidden, the clock waits, paused (a fresh puzzle and a resumed save)",
+    atMenu.menu && atMenu.givens === 0 && atMenu.clock === "0:00" && fresh.clock === "0:00" && fresh.paused && resumed.clock === "0:00" && resumed.paused, { atMenu, fresh, resumed });
   await done(p, "sudoku hidden tab");
 
   // ---- visible: the clock runs; a puzzle printed after you've switched away waits
   p = await lib.open(ctx, base, "games/sudoku/", { before: hide(false) });
-  await p.waitForTimeout(1300);
+  await playOn(p, 20000); await p.waitForTimeout(1300);
   const shown = await look(p);
+  await p.keyboard.press("l"); await p.waitForTimeout(150);
   await p.evaluate(() => { window.__hidden = true; });
-  await p.click('.lvl[data-level="medium"]');
+  await p.click('.lvl[data-level="medium"]'); await p.click("#play");
   await p.waitForFunction(() => document.getElementById("puzzleNo").textContent !== "No. …", null, { timeout: 15000 }).catch(() => {});
   await p.waitForTimeout(1300);
   const printed = await look(p);
@@ -64,7 +77,7 @@ module.exports = async ({ browser, base, check, lib }) => {
   {
     const c3 = await lib.newContext(browser);
     const q = await lib.open(c3, base, "games/sudoku/");
-    await q.waitForSelector("#board .c.given", { timeout: 15000 });
+    await playOn(q, 15000);
     // a pen digit in each of a few empty squares
     for (const d of ["1", "4", "7", "9"]) { await q.click("#board .c:not(.given):not(:has(.v))"); await q.keyboard.press(d); }
     await q.waitForTimeout(300);
@@ -108,7 +121,7 @@ module.exports = async ({ browser, base, check, lib }) => {
       const c = await lib.newContext(browser, opts);
       await c.route(/fonts\.googleapis/, (r) => r.fulfill({ contentType: "text/css", body: CAVEAT }));
       const q = await lib.open(c, base, "games/sudoku/");
-      await q.waitForSelector("#board .c.given", { timeout: 15000 });
+      await playOn(q, 15000);
       await q.evaluate(() => document.fonts.ready); await q.waitForTimeout(300);
       const heights = () => q.evaluate(() => [...new Set([...document.querySelectorAll("#board .c")].map((e) => Math.round(e.getBoundingClientRect().height * 10) / 10))]);
       const before = await heights();
@@ -157,17 +170,18 @@ module.exports = async ({ browser, base, check, lib }) => {
       ["laptop", "phone"].every((k) => { const { one, seven } = seen[k]; return one && seven && one.h > 10 && one.bottom >= one.stem * 3 && one.bottom >= seven.bottom * 2; }), seen);
   }
 
-  // ---- a wide window: nothing to scroll to. The levels, New puzzle, the
-  // record and How to play stand beside the board, with the pad and the tools
-  // on its other side, all inside the window at once, How to play shut or open
-  // (it scrolls inside its own column). On a big window and on short laptops.
+  // ---- a wide window: nothing to scroll to. Levels (back to the menu), the
+  // record and How to play stand beside the board, with the pad, the tools
+  // and New puzzle on its other side, all inside the window at once, How to
+  // play shut or open (it scrolls inside its own column). On a big window and
+  // on short laptops.
   {
     const sizes = [[1700, 920], [1280, 900], [1366, 657], [1280, 600]], seen = {};
     let ok = true;
     for (const [w, h] of sizes) {
       const c = await lib.newContext(browser, { viewport: { width: w, height: h } });
       const q = await lib.open(c, base, "games/sudoku/");
-      await q.waitForSelector("#board .c.given", { timeout: 20000 });
+      await playOn(q, 20000);
       await q.waitForTimeout(250);
       const look = () => q.evaluate(() => {
         const H = innerHeight, W = innerWidth, r = (e) => e.getBoundingClientRect();
@@ -177,7 +191,7 @@ module.exports = async ({ browser, base, check, lib }) => {
         return {
           scroll: Math.max(document.documentElement.scrollHeight, document.body.scrollHeight) - H,
           board: Math.round(board.width),
-          levels: all(".levels .lvl").filter(inView).length, keys: all("#pad .key").filter(inView).length, tools: all(".tools .tool").filter(inView).length,
+          levels: inView(document.getElementById("menuBtn")), keys: all("#pad .key").filter(inView).length, tools: all(".tools .tool").filter(inView).length,
           newBtn: inView(document.getElementById("newBtn")), stats: inView(document.getElementById("stats")), rules: inView(document.querySelector(".rules summary")),
           status: inView(document.getElementById("status")), boardIn: inView(document.getElementById("board")), mast: inView(document.querySelector(".nameplate")),
           // (nothing lies over the board, and the two sides don't run into each other)
@@ -188,13 +202,13 @@ module.exports = async ({ browser, base, check, lib }) => {
       await q.click(".rules summary"); await q.waitForTimeout(150);
       const open = await look();
       const rulesBox = await q.evaluate(() => { const e = document.querySelector(".rules"); return { scrolls: e.scrollHeight > e.clientHeight + 1, lastShown: (() => { e.scrollTop = e.scrollHeight; const p = [...e.querySelectorAll("p")].filter((x) => getComputedStyle(x).display !== "none").pop().getBoundingClientRect(); return p.bottom <= innerHeight + 0.5 && p.height > 8; })() }; });
-      const good = (s) => s.scroll <= 0 && s.levels === 4 && s.keys === 9 && s.tools === 4 && s.newBtn && s.stats && s.rules && s.status && s.boardIn && s.mast && s.clear && s.board >= 300;
+      const good = (s) => s.scroll <= 0 && s.levels && s.keys === 9 && s.tools === 4 && s.newBtn && s.stats && s.rules && s.status && s.boardIn && s.mast && s.clear && s.board >= 300;
       seen[w + "x" + h] = { shut, open, rulesBox };
       if (!(good(shut) && good(open) && rulesBox.lastShown)) ok = false;
       if (q.errs.length) { ok = false; seen[w + "x" + h].errs = q.errs; }
       await q.close(); await c.close();
     }
-    check("sudoku, a wide window (1700 x 920, 1280 x 900, 1366 x 657, 1280 x 600): the four levels, New puzzle, the record, How to play, the nine digits and the four tools are all on the screen beside the board with nothing to scroll to, How to play shut or open (it scrolls in its own column, to its last line)", ok, seen);
+    check("sudoku, a wide window (1700 x 920, 1280 x 900, 1366 x 657, 1280 x 600): Levels, New puzzle, the record, How to play, the nine digits and the four tools are all on the screen beside the board with nothing to scroll to, How to play shut or open (it scrolls in its own column, to its last line)", ok, seen);
   }
 
   // A save written in before the game reads it, on the next load (a reload
@@ -209,7 +223,7 @@ module.exports = async ({ browser, base, check, lib }) => {
   const replant = async (q, o) => {
     await q.evaluate((v) => sessionStorage.setItem("__plant", JSON.stringify({ k: "sudoku_save_easy", v })), JSON.stringify(o));
     await q.reload({ waitUntil: "domcontentloaded" });
-    await q.waitForSelector("#board .c.given", { timeout: 15000 });
+    await playOn(q, 15000);
     await q.waitForTimeout(300);
   };
   // marks the square at row-major index `at` (the board nests its squares in boxes)
@@ -230,7 +244,7 @@ module.exports = async ({ browser, base, check, lib }) => {
     for (const [label, opts] of [["laptop", { viewport: { width: 1280, height: 900 } }], ["phone", devices["Pixel 7"]]]) {
       const c = await lib.newContext(browser, opts);
       const q = await lib.open(c, base, "games/sudoku/", { before: plant });
-      await q.waitForSelector("#board .c.given", { timeout: 15000 });
+      await playOn(q, 15000);
       await q.waitForTimeout(300);
       const secs = () => q.evaluate(() => document.getElementById("timer").textContent.split(":").reduce((a, b) => a * 60 + +b, 0));
       // the squares you've written in, and whether every one is the answer
@@ -260,7 +274,7 @@ module.exports = async ({ browser, base, check, lib }) => {
       const sv2 = await readSave(q);
       r.wrong = { at, wrongD, was, t2, t3: await secs(), s3: (Date.now() - w2) / 1000, now: sv2.g[at], answer: sv2.s[at] };
       // a reload, then a restart of the puzzle from the pause card
-      await q.reload({ waitUntil: "domcontentloaded" }); await q.waitForSelector("#board .c.given", { timeout: 15000 }); await q.waitForTimeout(300);
+      await q.reload({ waitUntil: "domcontentloaded" }); await playOn(q, 15000); await q.waitForTimeout(300);
       r.reload = { t: await secs(), badge: await q.textContent("#hintBadge") };
       await q.keyboard.press("p"); await q.waitForTimeout(200);
       await q.keyboard.press("r"); await q.waitForSelector(".gs-dialog", { timeout: 3000 }).catch(() => {});
@@ -303,7 +317,7 @@ module.exports = async ({ browser, base, check, lib }) => {
       const c = await lib.newContext(browser, opts);
       await c.route(/fonts\.googleapis/, (r) => r.fulfill({ contentType: "text/css", body: CAVEAT }));
       const q = await lib.open(c, base, "games/sudoku/", { before: plant });
-      await q.waitForSelector("#board .c.given", { timeout: 15000 });
+      await playOn(q, 15000);
       await q.waitForTimeout(300);
       const sv = await readSave(q);
       const placed = (d) => [...sv.p].filter((v) => v === d).length;
@@ -352,7 +366,7 @@ module.exports = async ({ browser, base, check, lib }) => {
       for (const off of [false, true]) {
         const c = await lib.newContext(browser, opts);
         const q = await lib.open(c, base, "games/sudoku/", { before: (pg) => pg.addInitScript((off) => { try { localStorage.setItem("reduceMotion:sudoku", off ? "1" : "0"); } catch (e) {} }, off) });
-        await q.waitForSelector("#board .c.given", { timeout: 15000 });
+        await playOn(q, 15000);
         await q.waitForTimeout(300);
         // the look of the square a hint just went into: its ring's colour, how
         // it shows (still with FX off), and any digit struck out in it
@@ -463,7 +477,7 @@ module.exports = async ({ browser, base, check, lib }) => {
       const seen = {};
       for (const off of [false, true]) {
         const q = await lib.open(c, base, "games/sudoku/", fxAt(off));
-        await q.waitForTimeout(300);
+        await playOn(q, 20000); await q.waitForTimeout(300);
         const r = await look(q);
         const sh = await q.evaluate(() => { const s = document.querySelector(".blinds"); if (!s) return null; const a = document.documentElement.scrollHeight, w = document.documentElement.scrollWidth; s.style.display = "none"; const b = document.documentElement.scrollHeight, v = document.documentElement.scrollWidth; s.style.display = ""; return a === b && w === v; });
         seen[off ? "off" : "on"] = Object.assign(r, { noScroll: sh, errs: q.errs.length });
@@ -476,7 +490,7 @@ module.exports = async ({ browser, base, check, lib }) => {
     }
     const sc = await lib.newContext(browser);
     let q = await lib.open(sc, base, "games/sudoku/", fxAt(false));
-    await q.waitForTimeout(300);
+    await playOn(q, 20000); await q.waitForTimeout(300);
     const inPlay = await moves(q);
     await q.waitForFunction(() => document.getElementById("loading").hidden, null, { timeout: 8000 }).catch(() => {});   // (the puzzle printed: P pauses a puzzle in play)
     await q.keyboard.press("p");
@@ -503,5 +517,60 @@ module.exports = async ({ browser, base, check, lib }) => {
     check("sudoku, Visual FX off: the blinds' shadows lie still where they start", off.still && off.b.t === 0, off);
     await q.close();
     await sc.close();
+  }
+
+  // ---- the menu: a level's key picks it (Play says which, and it's kept), the
+  // board's keys do nothing there, Enter plays it; L goes back to the levels
+  // with the puzzle kept (its level says it's in progress, Play says Resume),
+  // Enter picks it up again, and the pause card's Menu (Backspace) goes back too
+  {
+    const c = await lib.newContext(browser);
+    const q = await lib.open(c, base, "games/sudoku/");
+    await q.waitForTimeout(400);
+    const pick = () => q.evaluate(() => ({ menu: !document.getElementById("menu").hidden, play: document.getElementById("play").textContent, sel: (document.querySelector(".lvl.sel") || {}).dataset.level,
+      prefs: localStorage.getItem("sudoku_prefs"), givens: document.querySelectorAll("#board .c.given").length, clock: document.getElementById("timer").textContent }));
+    const m0 = await pick();
+    await q.keyboard.press("h"); await q.waitForTimeout(120);
+    await q.keyboard.press("5"); await q.keyboard.press("F2"); await q.keyboard.press("ArrowDown"); await q.waitForTimeout(150);
+    const m1 = await pick();
+    await q.keyboard.press("Enter");
+    await q.waitForSelector("#board .c.given", { timeout: 40000 });
+    await q.click("#board .c:not(.given)"); await q.keyboard.press("5"); await q.waitForTimeout(150);
+    const g1 = await pick();
+    await q.keyboard.press("l"); await q.waitForTimeout(200);
+    const back = await q.evaluate(() => ({ menu: !document.getElementById("menu").hidden, play: document.getElementById("play").textContent, state: document.querySelector('.lvl[data-level="hard"] .lvl-state').textContent, saved: !!localStorage.getItem("sudoku_save_hard") }));
+    await q.keyboard.press("Enter"); await q.waitForTimeout(400);
+    const again = await q.evaluate(() => ({ menu: !document.getElementById("menu").hidden, five: [...document.querySelectorAll("#board .c:not(.given)")].some((c) => c.textContent.trim() === "5") }));
+    await q.keyboard.press("p"); await q.waitForTimeout(250); await q.keyboard.press("Backspace"); await q.waitForTimeout(300);
+    const viaCard = await q.evaluate(() => ({ menu: !document.getElementById("menu").hidden, paused: !document.querySelector(".gs-pause:not(.gs-dialog)").hidden, asked: !!document.querySelector(".gs-dialog") }));
+    check("sudoku: on the menu a level's key picks it (kept), the board's keys do nothing, and Enter plays it",
+      m0.menu && m0.play === "Start Easy" && m0.sel === "easy" && m1.menu && m1.sel === "hard" && m1.play === "Start Hard" && /"hard"/.test(m1.prefs) && m1.givens === 0 && m1.clock === "0:00" && !g1.menu && g1.givens > 16,
+      { m0, m1, g1 });
+    check("sudoku: L goes back to the levels with the puzzle kept (in progress, Play says Resume), Enter picks it up, and the pause card's Menu goes back without asking",
+      back.menu && back.play === "Resume Hard" && /^in progress/.test(back.state) && back.saved && !again.menu && again.five && viaCard.menu && !viaCard.paused && !viaCard.asked, { back, again, viaCard });
+    await done(q, "sudoku menu");
+    await c.close();
+  }
+
+  // ---- the dateline: the page's name on the middle of the sheet whatever the
+  // date (the longest there is, set by hand); and in a game on a laptop the
+  // tools stand one under another on the right, New puzzle under them
+  {
+    const c = await lib.newContext(browser, { viewport: { width: 1707, height: 870 } });
+    const q = await lib.open(c, base, "games/sudoku/");
+    await playOn(q, 20000);
+    const r = await q.evaluate(() => {
+      document.getElementById("dateline").textContent = "Wednesday, September 30, 2026";
+      const R = (e) => e.getBoundingClientRect();
+      const bar = R(document.querySelector(".dateline")), d = R(document.getElementById("dateline")), mid = R(document.querySelector(".dl-mid"));
+      const tools = [...document.querySelectorAll(".tool")].map(R), nb = R(document.getElementById("newBtn"));
+      return { off: +Math.abs(mid.left + mid.width / 2 - (bar.left + bar.width / 2)).toFixed(1), clear: mid.left - d.right,
+        column: tools.every((t) => Math.abs(t.left - tools[0].left) < 1) && tools.every((t, i) => !i || t.top >= tools[i - 1].bottom - 1),
+        newUnder: nb.top >= tools[3].bottom && Math.abs(nb.left - tools[0].left) < 2, right: !!document.getElementById("newBtn").closest(".side-r"), scroll: document.documentElement.scrollHeight > innerHeight + 1 };
+    });
+    check("sudoku on a laptop: Puzzles & Games stands on the middle of the dateline whatever the date, clear of it; the tools stand one under another on the right, New puzzle under them; no scroll",
+      r.off <= 1 && r.clear > 8 && r.column && r.newUnder && r.right && !r.scroll, r);
+    await done(q, "sudoku laptop");
+    await c.close();
   }
 };

@@ -137,11 +137,15 @@ html.fx-on body:not(.blinds-held) .blinds i { animation-play-state: running !imp
   letter-spacing: 0.12em;
   text-transform: uppercase;
 }
+/* the date, the page's name and the issue: three columns, the outer two the
+   same width, so the page's name stands on the middle of the sheet however
+   long the date is (space-between put it halfway between its neighbours) */
 .dateline {
   grid-column: 1 / -1;
-  display: flex;
-  justify-content: space-between;
-  gap: 0.6rem;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: baseline;
+  column-gap: 0.6rem;
   margin-top: 0.35rem;
   padding: 0.28rem 0 0.22rem;
   border-top: 3px double var(--ink);
@@ -772,6 +776,120 @@ html.fx-off .c .was, html.fx-off .c .was::before {
   color: #cfc6b3;
 }
 
+/* Levels: back to the menu, in ink, as New puzzle is in red */
+.btn.btn-quiet {
+  background: transparent;
+  color: var(--ink);
+  border: 1px solid var(--ink);
+}
+.btn.btn-quiet:hover {
+  background: rgba(27, 26, 23, 0.06);
+}
+
+/* ---- the levels (the menu): the puzzle page clipped out, over the sheet ---- */
+.menu {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  /* (under the fixed corner buttons) */
+  padding: 60px 12px 14px;
+  background: rgba(38, 35, 31, 0.6);
+  -webkit-backdrop-filter: blur(3px);
+  backdrop-filter: blur(3px);
+}
+.menu[hidden] {
+  display: none;
+}
+.menu-card {
+  width: min(440px, 100%);
+  max-height: 100%;
+  overflow-y: auto;
+  padding: 14px 22px 16px;
+  background-color: var(--paper);
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.35), rgba(120, 95, 50, 0.06));
+  border-top: 3px double var(--ink);
+  border-bottom: 3px double var(--ink);
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.55);
+  /* the scissors' line round a clipping */
+  outline: 2px dashed rgba(243, 236, 220, 0.5);
+  outline-offset: 7px;
+  text-align: center;
+}
+.menu-kicker {
+  margin: 0;
+  padding-bottom: 0.3rem;
+  border-bottom: 1px solid var(--ink);
+  font-size: 0.66rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+.menu-title {
+  margin: 0.45rem 0 0.3rem;
+  font-size: 2.5rem;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+.menu-how {
+  margin: 0 0 0.8rem;
+  font-size: 0.92rem;
+  line-height: 1.4;
+  color: var(--ink-soft);
+}
+.menu .levels {
+  grid-template-columns: repeat(2, 1fr);
+  width: 100%;
+  margin: 0 0 0.85rem;
+}
+/* under a level: its puzzle in progress, or its best time */
+.lvl-state {
+  min-height: 1.15em;
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--red);
+}
+.lvl.sel .lvl-state {
+  color: var(--sel);
+}
+.playbtn {
+  width: 100%;
+  padding: 0.7rem 1rem;
+  font-size: 1rem;
+}
+.menu-bests {
+  margin: 0.7rem 0 0;
+  font-size: 0.85rem;
+  font-style: italic;
+  color: var(--muted);
+}
+.menu-bests b {
+  font-style: normal;
+  color: var(--ink);
+}
+/* a short phone: the clipping closes up */
+@media (max-height: 620px) {
+  .menu-card {
+    padding: 10px 16px 12px;
+  }
+  .menu-title {
+    font-size: 2rem;
+  }
+  .menu-how {
+    font-size: 0.82rem;
+    margin-bottom: 0.6rem;
+  }
+  .menu .lvl {
+    padding: 0.35rem 0.3rem 0.4rem;
+  }
+}
+
 .opts {
   display: flex;
   flex-wrap: wrap;
@@ -940,9 +1058,10 @@ body > .gs-pause {
 }
 
 /* ---- wide windows: three columns, nothing to scroll to -------------------- */
-/* The masthead runs across the top; under it the levels, New puzzle, the
+/* The masthead runs across the top; under it Levels (back to the menu), the
    record and How to play stand to the left of the board, and the status line,
-   the digit pad (three by three) and the tools to its right. game.js sizes the
+   the digit pad (three by three), the tools (one under another) and New
+   puzzle to its right. game.js sizes the
    board from the window's height, so the whole sheet is on the screen. */
 @media (min-width: 1100px) {
   .wrap {
@@ -996,23 +1115,25 @@ body > .gs-pause {
     gap: 6px;
   }
   .key {
-    height: clamp(2.5rem, calc((var(--size) - 200px) / 3), 4rem);
+    height: clamp(2.3rem, calc((var(--size) - 330px) / 3), 4rem);
   }
+  /* the tools one under another, top to bottom, each its keycap at the end */
   .tools {
-    grid-template-columns: repeat(2, 1fr);
+    grid-template-columns: 1fr;
   }
-  .tool:nth-child(odd) {
+  .tool {
+    justify-content: flex-start;
+    padding: 0.5rem 0.7rem;
+  }
+  .tool + .tool {
     border-left: none;
-  }
-  .tool:nth-child(n + 3) {
     border-top: 1px solid var(--rule);
   }
-
-  /* the left side: the levels two by two, New puzzle, the record, the rules */
-  .levels {
-    grid-template-columns: repeat(2, 1fr);
-    margin-top: 0;
+  .tools .tool[data-gs-key]::after {
+    margin-left: auto;
   }
+
+  /* the left side: Levels (the menu), the record, the rules */
   .opts .btn {
     width: 100%;
   }
@@ -1026,6 +1147,20 @@ body > .gs-pause {
     column-count: 1;
   }
 }
+.dateline span {
+  white-space: nowrap;
+}
+#dateline {
+  grid-column: 1;
+  justify-self: start;
+}
+.dl-mid {
+  grid-column: 2;
+}
+#puzzleNo {
+  grid-column: 3;
+  justify-self: end;
+}
 /* (a short window: the masthead closes up, the board keeps the height) */
 @media (min-width: 1100px) and (max-height: 720px) {
   .nameplate {
@@ -1036,6 +1171,14 @@ body > .gs-pause {
   }
   .sheet {
     row-gap: 0.5rem;
+  }
+}
+
+/* the single column: the sheet's too narrow for the page's name to stand on
+   its middle clear of a long date (Wednesday, September 30), so it goes */
+@media (max-width: 1099px) {
+  .dl-mid {
+    display: none;
   }
 }
 
