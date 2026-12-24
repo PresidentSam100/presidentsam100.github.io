@@ -188,8 +188,6 @@ html.fx-off .needle { transition: none; }
   .badge { position: absolute; left: calc(100% + 3.5rem); top: 50%; transform: translateY(-50%); margin: 0; font-size: 0.76rem; letter-spacing: 3.5px; padding: 0.38rem 0.9rem 0.32rem; border-radius: 5px; }
 }
 
-.hint { position: relative; z-index: 1; color: var(--muted); font-size: 0.95rem; font-weight: 500; text-align: center; margin: 0.55rem 0 0.1rem; }
-
 /* a crash rims the windscreen red for a moment, in both modes (Visual FX on also shakes the camera) */
 .stage.crash { border-color: var(--bad); box-shadow: 0 0 0 2px var(--bad), 0 0 22px rgba(255, 77, 94, 0.5); }
 
@@ -259,7 +257,6 @@ html.fx-off .milestone.show { animation: none; opacity: 1; }
   .stat.speedo { width: 102px; height: 102px; margin-top: -26px; padding-bottom: 11px; }
   .needle { height: 38px; margin-top: -38px; }
   .stat.odo .value { font-size: 1.25rem; letter-spacing: 2px; min-width: 3.6em; }
-  .hint { font-size: 0.88rem; }
 }
 /* The card lies on the windscreen, and the windscreen is only as tall as the
    window leaves it (never under 300 px). So the card closes up as the window

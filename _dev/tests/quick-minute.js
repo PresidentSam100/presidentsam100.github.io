@@ -148,16 +148,20 @@ module.exports = async ({ browser, base, check, lib }) => {
     await c.close();
   }
 
-  // the hint and the menu's rule name the keys with a keyboard; on a
-  // touch-only device they say to tap the left or right side instead
+  // the menu's rule names the keys with a keyboard; on a touch-only device it
+  // says to tap the left or right side instead. It's the one place: no line
+  // under the dash says it again, and the windscreen has that room
   for (const [label, opts] of [["desktop", {}], ["phone", devices["Pixel 7"]]]) {
     const c = await lib.newContext(browser, opts);
     const q = await lib.open(c, base, "games/quick-minute/");
-    const t = await q.evaluate(() => ({ hint: document.querySelector(".hint").innerText.replace(/\s+/g, " "), rule: document.querySelector("#card .rules li").innerText.replace(/\s+/g, " ") }));
-    const ok = label === "desktop"
-      ? /^←→ or A \/ D to switch lanes · on mobile, tap/.test(t.hint) && /^←→ or A \/ D to change lanes \(tap left\/right on mobile\)/.test(t.rule)
-      : t.hint === "tap the left or right side to switch lanes" && t.rule === "Tap left or right to change lanes.";
-    check("quick-minute " + label + ": the hint and the menu " + (label === "desktop" ? "name the keys" : "say to tap left or right, no keys"), ok, t);
+    const t = await q.evaluate(() => ({ hint: !!document.querySelector(".hint"), rule: document.querySelector("#card .rules li").innerText.replace(/\s+/g, " "),
+      under: innerHeight - document.getElementById("dash").getBoundingClientRect().bottom, scroll: document.documentElement.scrollHeight > innerHeight + 1,
+      // (the windscreen stops at 1.55 times as tall as it is wide: past that the room is left under the dash)
+      tallest: (() => { const s = document.getElementById("stage"); return s.offsetHeight >= s.clientWidth * 1.55 - 2; })() }));
+    const ok = !t.hint && t.under >= 8 && (t.under <= 30 || t.tallest) && !t.scroll && (label === "desktop"
+      ? /^←→ or A \/ D to change lanes \(tap left\/right on mobile\)/.test(t.rule)
+      : t.rule === "Tap left or right to change lanes.");
+    check("quick-minute " + label + ": the menu's rule " + (label === "desktop" ? "names the keys" : "says to tap left or right, no keys") + ", and no line under the dash says it again (the windscreen has the room, no scroll)", ok, t);
     await q.close();
     await c.close();
   }
@@ -472,7 +476,7 @@ module.exports = async ({ browser, base, check, lib }) => {
         const dash = document.getElementById("dash"), h1 = dash.offsetHeight;
         badge.style.display = "none"; const h0 = dash.offsetHeight; badge.style.display = "";
         const meet = (a, z) => a.l < z.r && z.l < a.r && a.t < z.b && z.t < a.b;
-        const bb = box(badge), others = ["#speedo", ".stat.odo .value", "#value-best", ".stat .label", ".hint", "#stage"].flatMap((s) => [...document.querySelectorAll(s)].map(box));
+        const bb = box(badge), others = ["#speedo", ".stat.odo .value", "#value-best", ".stat .label", "#stage"].flatMap((s) => [...document.querySelectorAll(s)].map(box));
         return { text: badge.textContent.trim(), bb, dash: box(dash), vw: document.documentElement.clientWidth, vh: innerHeight,
           visible: getComputedStyle(badge).visibility === "visible" && bb.r - bb.l > 40, grows: h1 - h0, hits: others.filter((o) => meet(bb, o)).length };
       });

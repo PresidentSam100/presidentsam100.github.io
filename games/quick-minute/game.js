@@ -106,8 +106,9 @@
   var W = 0, H = 0, DPR = 1, CX = 0, CY = 0, FOCAL = 0;
   function resize() {
     var maxW = stage.clientWidth || 400;
-    // (the dashboard and the hint sit under the windscreen: leave them their room)
-    var dash = $("dash"), below = (dash ? dash.offsetHeight : 90) + 58;
+    // (the dashboard sits under the windscreen: leave it its room, and a margin
+    // under it. The keys are on the menu card's rules, so no line under it)
+    var dash = $("dash"), below = (dash ? dash.offsetHeight : 90) + 14;
     var availH = Math.max(300, window.innerHeight - stage.getBoundingClientRect().top - below);
     var h = Math.min(availH, maxW * 1.55);
     stage.style.height = h + "px";
