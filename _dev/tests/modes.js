@@ -47,6 +47,7 @@ const MENUS = {
   "patchword/": { keys: ["1", "2", "3"], enter: true },
   "typetwo/": { keys: ["1", "2", "3"] },                // (◂ ▸ step through the modes too, and Enter starts: the game's own keys)
   "contrails/": { keys: ["1", "2", "3", "e", "h", "n", "f", "l", "t", "0", "c"], enter: true },   // (rivals One to Three alone; T for two pilots shows None and hides Three, C goes back)
+  "pin-the-city/": { keys: ["n", "h", "e", "b"], enter: true },   // (the cities Easy Normal Hard; B the borders, on and off)
   "page-turner/": { keys: ["4", "5", "6", "ArrowRight", "ArrowLeft", "3", "2", "1"], enter: true },   // (the rivals 4 5 6, and the arrows their number, show only for Party: 3 picks 2 Players, 2 Endless)
 };
 

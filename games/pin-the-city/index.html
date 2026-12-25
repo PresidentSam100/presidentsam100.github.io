@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20100%20100%22%3E%3Ctext%20y%3D%220.9em%22%20font-size%3D%2288%22%3E%F0%9F%93%8D%3C%2Ftext%3E%3C%2Fsvg%3E" />
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Pin the City</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;700&family=Manrope:wght@400;600;800&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="styles.css" />
+<script src="../motion-toggle.js"></script>
+<script src="../mute-toggle.js"></script>
+<script src="../game-shell.js"></script>
+    <meta name="description" content="Pin the City, the world's cities on a globe seen from orbit: a city and its country come up, and you spin the Earth and drop a pin where it is. Ten cities a game, from famous capitals to big cities few could place. A browser game by Sam Lu." />
+    <meta property="og:title" content="Pin the City | Sam Lu" />
+    <meta property="og:type" content="website" />
+    <meta property="og:description" content="Pin the City, the world's cities on a globe seen from orbit: a city and its country come up, and you spin the Earth and drop a pin where it is. Ten cities a game, from famous capitals to big cities few could place. A browser game by Sam Lu." />
+    <meta property="og:image" content="https://presidentsam100.github.io/og-image.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Sam Lu's site: a little arcade of browser games, with a 2048 tile, a chess knight, an 8 ball, a playing card, a lantern and a mahjong tile" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:image" content="https://presidentsam100.github.io/og-image.png" />
+    <meta name="author" content="Sam Lu" />
+    <!-- Google tag (gtag.js) -->
+    <script async src="https://www.googletagmanager.com/gtag/js?id=G-H1K8QYFCV5"></script>
+    <script>
+      window.dataLayer = window.dataLayer || [];
+      function gtag() { dataLayer.push(arguments); }
+      gtag("js", new Date());
+      gtag("config", "G-H1K8QYFCV5");
+    </script>
+</head>
+<body>
+<a href="../" class="nav-back-games" aria-label="Back to games">&larr; Games</a>
+
+<!-- Space, the Earth, the pins. Everything is painted on this canvas by game.js. -->
+<canvas id="globe" aria-label="The Earth seen from orbit, to spin and drop a pin on"></canvas>
+
+<!-- the city asked for -->
+<div class="ask" id="ask" hidden>
+  <span class="count"><span id="ask-count">City 1 of 10</span> · <span class="score" id="ask-score">0 points</span></span>
+  <span class="city"><b id="ask-name">City</b><span class="cty" id="ask-country">, Country</span></span>
+</div>
+
+<!-- the pin's buttons, and what a guess scored -->
+<div class="dock" id="dock" hidden>
+  <p class="result" id="result" aria-live="polite" hidden><b id="res-km">0 km off</b><span id="res-mi">0 mi</span><span class="pts" id="res-pts">+0</span></p>
+  <button type="button" class="act" id="confirm">Pin it</button>
+  <button type="button" class="act" id="next" hidden>Next city</button>
+</div>
+<div class="zoom" id="zoom" hidden>
+  <button type="button" id="zoom-in" aria-label="Zoom in"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 4v12M4 10h12"/></svg></button>
+  <button type="button" id="zoom-out" aria-label="Zoom out"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10h12"/></svg></button>
+</div>
+
+<section class="panel" id="menu">
+  <div class="card">
+    <h1>Pin the City</h1>
+    <p class="tag">the world's cities, on a globe seen from orbit</p>
+    <p class="how">
+      A city and its country come up: drop a pin where it is. Ten cities a game, up to 1,000 points each, more the closer you get.
+      <span class="gs-keys">Spin the globe with a drag or <kbd>←</kbd> <kbd>↑</kbd> <kbd>↓</kbd> <kbd>→</kbd>, zoom with the wheel or <kbd>+</kbd> <kbd>−</kbd>, and click where the city is; <kbd>Space</kbd> or <kbd>Enter</kbd> pins it, or pins the crosshair if you haven't clicked.</span><span class="gs-touch">Spin the globe with a drag, zoom with a pinch, tap where the city is, and Pin it.</span>
+    </p>
+    <div class="rows">
+      <div class="row-opt"><span class="lbl">Cities</span>
+        <div class="seg" id="pick-level" role="radiogroup" aria-label="Cities">
+          <button type="button" role="radio" data-v="easy">Easy</button>
+          <button type="button" role="radio" data-v="normal">Normal</button>
+          <button type="button" role="radio" data-v="hard">Hard</button>
+        </div>
+      </div>
+    </div>
+    <p class="note" id="note"></p>
+    <!-- the borders between countries: off, only the coasts and the big lakes are drawn, and a game keeps a best of its own -->
+    <button type="button" class="opt on" id="opt-borders" aria-pressed="true"><b>Borders: <span id="borders-state">on</span></b><small>the lines between countries</small></button>
+    <button type="button" class="playbtn" id="play">Start</button>
+    <p class="rec" id="rec"></p>
+  </div>
+</section>
+
+<section class="panel" id="over" hidden>
+  <div class="card end">
+    <h2 id="over-title">Ten cities pinned</h2>
+    <p class="big"><span id="over-total">0</span><small> / 10,000</small></p>
+    <p class="stats" id="over-stats"></p>
+    <ol class="log" id="over-log"></ol>
+    <div class="btnrow">
+      <button type="button" id="again">Play again</button>
+      <button type="button" id="to-menu">Menu</button>
+    </div>
+  </div>
+</section>
+
+<script src="places.js"></script>
+<script src="land.js"></script>
+<script src="globe.js"></script>
+<script src="game.js"></script>
+</body>
+</html>

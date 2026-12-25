@@ -1,0 +1,224 @@
+/* =====================================================================
+   Pin the City: the Earth from orbit. Black space with a scatter of
+   stars, the night-dark globe ringed by a thin cyan atmosphere; the cards
+   are a mission's telemetry panels, near black with a hairline of aurora
+   green, lettered in a wide rounded space-age face, and the buttons that
+   matter glow aurora green. The pins: coral for yours, gold for the city.
+   ===================================================================== */
+
+:root {
+  --void: #030409;
+  --panel: rgba(5, 8, 16, 0.86);
+  --line: rgba(110, 245, 205, 0.32);
+  --line-soft: rgba(110, 245, 205, 0.16);
+  --ink: #eef3f6;
+  --ink-dim: #9fb0bd;
+  --aurora: #46f0bf;
+  --aurora-deep: #12a67c;
+  --coral: #ff5c86;
+  --gold: #ffcc66;
+  --air: #6fd8ff;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; }
+body {
+  font-family: "Manrope", "Segoe UI", system-ui, sans-serif;
+  color: var(--ink); background: var(--void); overflow: hidden;
+}
+#globe { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
+#globe.drag { cursor: grabbing; }
+#globe.aim { cursor: crosshair; }
+
+.nav-back-games {
+  position: fixed; top: 16px; left: 18px; z-index: 50;
+  font-family: inherit; font-size: 15px; font-weight: 800;
+  color: var(--ink); text-decoration: none;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 999px;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.5);
+  padding: 6px 14px 6px;
+}
+.nav-back-games:hover { border-color: var(--aurora); }
+
+/* ---- the city asked for: a telemetry strip at the top ----------------------------------------- */
+.ask {
+  position: fixed; top: 12px; left: 50%; transform: translateX(-50%); z-index: 20;
+  display: flex; flex-direction: column; align-items: center; gap: 1px;
+  max-width: calc(100vw - 24px); pointer-events: none; text-align: center;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 8px;
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.55);
+  padding: 5px 22px 6px;
+}
+.ask[hidden] { display: none; }
+/* under the corner buttons (a phone, a narrow window), where a long name's country takes a line of its own */
+.ask.low { top: 58px; }
+.ask .city.two { display: flex; flex-direction: column; align-items: center; line-height: 1.2; }
+.ask .city.two .cty { font-size: 0.8em; }
+.ask .count { font-size: 11px; font-weight: 800; letter-spacing: 1.6px; text-transform: uppercase; color: var(--aurora); }
+.ask .score { color: var(--ink-dim); }
+.ask .city { font-family: "Unbounded", "Manrope", sans-serif; font-size: 22px; line-height: 1.25; color: var(--ink); white-space: nowrap; }
+.ask .city b { font-weight: 700; }
+.ask .city .cty { font-weight: 500; font-size: 0.74em; color: var(--ink-dim); }
+
+/* ---- the dock: Pin it / Next, and what a guess scored ---------------------------------------- */
+.dock {
+  position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 20;
+  display: flex; align-items: center; gap: 14px; white-space: nowrap;
+}
+.dock[hidden] { display: none; }
+.result {
+  display: flex; align-items: baseline; gap: 10px;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 8px;
+  padding: 8px 14px 8px; font-size: 15px; color: var(--ink-dim);
+}
+.result[hidden] { display: none; }
+.result b { font-family: "Unbounded", "Manrope", sans-serif; font-weight: 700; font-size: 17px; color: var(--ink); }
+.result .pts { font-family: "Unbounded", "Manrope", sans-serif; font-weight: 700; font-size: 17px; color: var(--gold); }
+.act {
+  font-family: "Unbounded", "Manrope", sans-serif; font-weight: 700; font-size: 16px; letter-spacing: 0.5px; cursor: pointer;
+  color: #02150f; background: var(--aurora); border: 1px solid #a8ffe6; border-radius: 8px;
+  box-shadow: 0 3px 0 var(--aurora-deep), 0 0 24px rgba(70, 240, 191, 0.3);
+  padding: 11px 20px 10px; display: inline-flex; align-items: center; gap: 8px;
+}
+.act[hidden] { display: none; }
+.act:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--aurora-deep); }
+
+.zoom { position: fixed; right: 16px; bottom: 16px; z-index: 20; display: flex; flex-direction: column; gap: 8px; }
+.zoom[hidden] { display: none; }
+.zoom button {
+  min-width: 44px; height: 40px; cursor: pointer; position: relative; padding: 0 10px;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 8px; color: var(--ink);
+  display: flex; align-items: center; justify-content: center; gap: 7px;
+}
+.zoom button:hover { border-color: var(--aurora); }
+.zoom svg { width: 18px; height: 18px; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; fill: none; }
+
+/* ---- the cards: telemetry panels --------------------------------------------------------------- */
+.panel {
+  position: fixed; inset: 0; z-index: 30;
+  display: flex; align-items: center; justify-content: center;
+  padding: 26px 16px; overflow-y: auto;
+  background: rgba(2, 3, 8, 0.32);
+}
+.panel[hidden] { display: none; }
+.panel > .card { margin: auto; }
+.card {
+  position: relative;
+  width: min(470px, 100%); background: var(--panel);
+  border: 1px solid var(--line); border-radius: 10px;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  -webkit-backdrop-filter: blur(5px); backdrop-filter: blur(5px);
+  padding: 24px 24px 18px; overflow: hidden;
+}
+/* the aurora along a panel's top edge */
+.card::before {
+  content: ""; position: absolute; left: 0; right: 0; top: 0; height: 3px; pointer-events: none;
+  background: linear-gradient(90deg, transparent, var(--aurora) 25%, var(--air) 60%, transparent);
+  opacity: 0.85;
+}
+.card h1, .card h2 { font-family: "Unbounded", "Manrope", sans-serif; font-weight: 700; color: var(--ink); letter-spacing: 0.5px; }
+.card h1 { font-size: 32px; line-height: 1.15; }
+.card h2 { font-size: 23px; line-height: 1.2; }
+.card .tag { font-weight: 800; text-transform: uppercase; letter-spacing: 1.8px; font-size: 12px; color: var(--aurora); margin: 8px 0 10px; }
+.card .how { font-size: 15px; line-height: 1.5; color: var(--ink); margin-bottom: 14px; }
+
+.rows { display: flex; flex-direction: column; gap: 8px; margin-bottom: 8px; }
+.row-opt { display: flex; align-items: center; gap: 10px; }
+.row-opt .lbl { flex: none; width: 62px; font-size: 12px; font-weight: 800; letter-spacing: 1px; text-transform: uppercase; color: var(--ink-dim); }
+.seg { flex: 1; display: flex; gap: 6px; min-width: 0; }
+.seg button {
+  flex: 1 1 0; min-width: 0;
+  font-family: inherit; font-size: 15px; font-weight: 600; cursor: pointer; color: var(--ink);
+  background: rgba(255, 255, 255, 0.04); border: 1px solid var(--line-soft); border-radius: 7px; padding: 7px 6px 6px;
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px; white-space: nowrap;
+}
+.seg button:hover { border-color: var(--line); }
+.seg button.on { background: var(--ink); border-color: var(--ink); color: var(--void); font-weight: 800; }
+.note { font-size: 13px; color: var(--ink-dim); min-height: 18px; margin: 0 0 10px; }
+
+/* the borders switch: a wide button, its state in words */
+.opt {
+  width: 100%; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; text-align: left;
+  font-family: inherit; cursor: pointer; color: var(--ink);
+  background: rgba(255, 255, 255, 0.04); border: 1px solid var(--line-soft); border-radius: 7px;
+  padding: 8px 12px 7px; margin-bottom: 12px;
+}
+.opt:hover { border-color: var(--line); }
+.opt b { font-size: 15px; font-weight: 800; }
+.opt small { font-size: 13px; color: var(--ink-dim); }
+.opt.on b span { color: var(--aurora); }
+
+kbd {
+  font-family: inherit; font-size: 12px; font-weight: 800;
+  color: var(--void); background: var(--ink); border-radius: 4px; padding: 1px 5px 0;
+}
+
+.playbtn, .btnrow button:first-child {
+  font-family: "Unbounded", "Manrope", sans-serif; font-weight: 700; letter-spacing: 0.5px; cursor: pointer;
+  color: #02150f; background: var(--aurora); border: 1px solid #a8ffe6; border-radius: 8px;
+  box-shadow: 0 3px 0 var(--aurora-deep), 0 0 24px rgba(70, 240, 191, 0.28);
+}
+.playbtn { width: 100%; font-size: 18px; padding: 11px 12px 10px; }
+.playbtn:active, .btnrow button:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--aurora-deep); }
+.rec { margin-top: 12px; font-size: 14px; color: var(--ink-dim); text-align: center; min-height: 18px; }
+
+.card.end { text-align: center; }
+.card .big { font-family: "Unbounded", "Manrope", sans-serif; font-weight: 700; font-size: 46px; color: var(--ink); line-height: 1.2; margin: 8px 0 2px; }
+.card .big small { font-size: 18px; font-weight: 500; color: var(--ink-dim); }
+.card .stats { display: flex; flex-direction: column; align-items: center; gap: 8px; margin: 4px 0 12px; font-size: 15px; color: var(--ink-dim); }
+.stats .best { font-weight: 800; color: var(--ink); border: 1px solid var(--line); border-radius: 999px; padding: 3px 14px; background: rgba(255, 255, 255, 0.05); }
+.stats .best.record { background: var(--aurora); color: #02150f; border-color: var(--aurora); }
+.log {
+  list-style: none; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: repeat(5, auto); grid-auto-flow: column; gap: 3px 16px;
+  text-align: left; font-size: 13.5px; margin: 0 0 16px; padding: 10px 12px;
+  border: 1px solid var(--line-soft); border-radius: 8px; background: rgba(255, 255, 255, 0.025);
+}
+.log li { display: flex; justify-content: space-between; gap: 8px; min-width: 0; }
+.log .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); }
+.log .p { flex: none; font-weight: 800; color: var(--gold); font-variant-numeric: tabular-nums; }
+.btnrow { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+.btnrow button { font-family: inherit; font-size: 16px; font-weight: 800; cursor: pointer; color: var(--ink);
+  background: rgba(255, 255, 255, 0.05); border: 1px solid var(--line); border-radius: 8px; padding: 9px 18px 8px; }
+.btnrow button:first-child { font-size: 15px; padding: 10px 18px 9px; }
+
+@media (max-width: 640px) {
+  .ask { padding: 4px 14px 5px; }
+  .ask .city { font-size: 18px; }
+  .dock { bottom: 12px; gap: 8px; }
+  .result { padding: 6px 10px; font-size: 13px; gap: 7px; }
+  .result b, .result .pts { font-size: 14px; }
+  .act { font-size: 15px; padding: 10px 16px 9px; }
+  .zoom { right: 10px; bottom: 74px; }
+  .panel { padding-top: 62px; }
+  .card { padding: 20px 16px 16px; }
+  .card h1 { font-size: 27px; }
+  .card .tag { letter-spacing: 1px; font-size: 11.5px; }
+  .card .how { font-size: 14px; }
+  .card .big { font-size: 38px; }
+  .log { font-size: 12.5px; gap: 2px 10px; }
+}
+
+/* a narrow phone: what a guess scored above Next, not beside it */
+@media (max-width: 480px) {
+  .dock { flex-direction: column; gap: 6px; }
+  .zoom { bottom: 108px; }
+}
+
+/* a short phone: the menu card tighter, so it scrolls little or not at all */
+@media (max-width: 640px) and (max-height: 620px) {
+  .card { padding: 14px 14px 12px; }
+  .card h1 { font-size: 23px; }
+  .card .tag { margin: 4px 0 8px; }
+  .card .how { font-size: 13px; line-height: 1.4; margin-bottom: 10px; }
+  .rows { gap: 6px; margin-bottom: 6px; }
+  .seg button { padding: 5px 4px 4px; }
+  .note { margin-bottom: 6px; }
+  .opt { padding: 6px 10px 5px; margin-bottom: 8px; }
+  .playbtn { font-size: 16px; padding: 8px 10px 7px; }
+  .rec { margin-top: 8px; }
+  .card .big { font-size: 32px; margin: 4px 0 0; }
+  .log { padding: 6px 8px; margin-bottom: 10px; }
+}
+
+/* the shared pause card's backdrop (game-shell.js) */
+.gs-pause { background: rgba(2, 3, 8, 0.5); }
