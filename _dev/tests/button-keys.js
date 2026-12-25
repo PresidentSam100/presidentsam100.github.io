@@ -56,6 +56,7 @@ const CARDS = {
   "jam-jar/": [["#againBtn", "Space or Enter"], ["#modesBtn", "⌫"]],
   "dr-mr/": [["#again", "Space or Enter"], ["#to-menu", "⌫"]],
   "keepy-uppy/": [["#again", "Space or Enter"], ["#to-menu", "⌫"]],
+  "contrails/": [["#again", "Space or Enter"], ["#to-menu", "⌫"]],
   "potting-shed/editor.html": [["#ed-test", "T"], ["#ed-check", "C"], ["#ed-save", "S"], ["#ed-new", "N"], ["#ed-play", "G"], ["#ed-share", "L"], ["#ed-export", "E"], ["#ed-import", "I"], ["#ed-frame", "B"], ["#ed-io-close", "Esc"], ["#ed-io-copy", "Ctrl+C"], ["#ed-io-load", "Ctrl+Enter"]],
   "steamfitter/": [["#againBtn", "Space or Enter"]],
   "salvo/": [["#againBtn", "Space or Enter"]],

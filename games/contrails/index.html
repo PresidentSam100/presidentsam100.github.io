@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20100%20100%22%3E%3Ctext%20y%3D%220.9em%22%20font-size%3D%2288%22%3E%E2%9C%88%EF%B8%8F%3C%2Ftext%3E%3C%2Fsvg%3E" />
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Contrails</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Michroma&family=Albert+Sans:wght@400;600;800&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="styles.css" />
+<script src="../motion-toggle.js"></script>
+<script src="../mute-toggle.js"></script>
+<script src="../game-shell.js"></script>
+    <meta name="description" content="Contrails, a duel of vapour trails high above the clouds: every jet leaves a contrail behind it, and flying into one brings you down. Outfly up to three rival jets, or a friend on the same keyboard. A browser game by Sam Lu." />
+    <meta property="og:title" content="Contrails | Sam Lu" />
+    <meta property="og:type" content="website" />
+    <meta property="og:description" content="Contrails, a duel of vapour trails high above the clouds: every jet leaves a contrail behind it, and flying into one brings you down. Outfly up to three rival jets, or a friend on the same keyboard. A browser game by Sam Lu." />
+    <meta property="og:image" content="https://presidentsam100.github.io/og-image.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Sam Lu's site: a little arcade of browser games, with a 2048 tile, a chess knight, an 8 ball, a playing card, a lantern and a mahjong tile" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:image" content="https://presidentsam100.github.io/og-image.png" />
+    <meta name="author" content="Sam Lu" />
+    <!-- Google tag (gtag.js) -->
+    <script async src="https://www.googletagmanager.com/gtag/js?id=G-H1K8QYFCV5"></script>
+    <script>
+      window.dataLayer = window.dataLayer || [];
+      function gtag() { dataLayer.push(arguments); }
+      gtag("js", new Date());
+      gtag("config", "G-H1K8QYFCV5");
+    </script>
+</head>
+<body>
+<a href="../" class="nav-back-games" aria-label="Back to games">&larr; Games</a>
+
+<!-- The sky, the jets and their contrails. Everything is painted on this canvas by game.js. -->
+<canvas id="sky" aria-label="A deep blue sky high above the clouds, where jets leave white contrails behind them"></canvas>
+
+<div class="hud" id="hud" hidden>
+  <span class="side" id="hud-a"><i></i><span class="nm">You</span><b>0</b></span>
+  <span class="mid" id="hud-round">Round 1</span>
+  <span class="side" id="hud-b"><b>0</b><span class="nm">Rivals</span><i></i></span>
+</div>
+
+<section class="panel" id="menu">
+  <div class="card">
+    <h1>Contrails</h1>
+    <p class="tag">a duel of vapour trails, high above the clouds</p>
+    <p class="how">
+      Steer with <span class="gs-keys"><kbd>←</kbd> <kbd>↑</kbd> <kbd>↓</kbd> <kbd>→</kbd> or <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd></span><span class="gs-touch">a swipe</span>.
+      Every jet leaves a contrail: fly into one, or off the edge of the sky, and you're down.
+      Be the last jet flying to take the round; the first to 3 rounds takes the match.
+      <span id="how-two">With two pilots, <span class="gs-keys">Red flies on <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> and Gold on the arrows</span><span class="gs-touch">each swipes on their own half of the sky</span>.</span>
+    </p>
+    <div class="rows">
+      <div class="row-opt"><span class="lbl">Pilots</span>
+        <div class="seg" id="pick-pilots" role="radiogroup" aria-label="Pilots">
+          <button type="button" role="radio" data-v="1">vs CPU</button>
+          <button type="button" role="radio" data-v="2">2 pilots</button>
+        </div>
+      </div>
+      <div class="row-opt"><span class="lbl">Rival jets</span>
+        <div class="seg" id="pick-rivals" role="radiogroup" aria-label="Rival jets">
+          <button type="button" role="radio" data-v="0">None</button>
+          <button type="button" role="radio" data-v="1">One</button>
+          <button type="button" role="radio" data-v="2">Two</button>
+          <button type="button" role="radio" data-v="3">Three</button>
+        </div>
+      </div>
+      <div class="row-opt"><span class="lbl" id="level-lbl">CPU</span>
+        <div class="seg" id="pick-level" role="radiogroup" aria-label="CPU">
+          <button type="button" role="radio" data-v="easy">Easy</button>
+          <button type="button" role="radio" data-v="normal">Normal</button>
+          <button type="button" role="radio" data-v="hard">Hard</button>
+        </div>
+      </div>
+      <!-- Fade: the contrails thin out and clear as real ones do, lasting longer the longer a round goes -->
+      <div class="row-opt"><span class="lbl">Contrails</span>
+        <div class="seg" id="pick-trails" role="radiogroup" aria-label="Contrails">
+          <button type="button" role="radio" data-v="linger">Linger</button>
+          <button type="button" role="radio" data-v="fade">Fade</button>
+        </div>
+      </div>
+    </div>
+    <p class="note" id="note"></p>
+    <button type="button" class="playbtn" id="play">Take off</button>
+    <p class="rec" id="rec"></p>
+  </div>
+</section>
+
+<section class="panel" id="over" hidden>
+  <div class="card end">
+    <h2 id="over-title">Match won</h2>
+    <p class="big" id="over-score">3 : 0</p>
+    <p class="stats" id="over-stats"></p>
+    <div class="btnrow">
+      <button type="button" id="again">Fly again</button>
+      <button type="button" id="to-menu">Menu</button>
+    </div>
+  </div>
+</section>
+
+<script src="sky.js"></script>
+<script src="game.js"></script>
+</body>
+</html>

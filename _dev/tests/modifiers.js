@@ -19,6 +19,7 @@ module.exports = async ({ browser, base, check, lib }) => {
     ["slither/", async (p) => { await p.click("#play-btn"); await p.waitForTimeout(300); }, { key: "s", code: "KeyS" }, [{ key: "s", code: "KeyS", ctrlKey: true }, { key: "p", code: "KeyP", ctrlKey: true }]],
     ["road-bird/", async (p) => { await p.keyboard.press("Enter"); await p.waitForTimeout(400); }, { key: "ArrowUp", code: "ArrowUp" }, [{ key: "ArrowLeft", code: "ArrowLeft", altKey: true }]],
     ["corner-pocket/", null, null, [{ key: "p", code: "KeyP", ctrlKey: true }]],
+    ["contrails/", async (p) => { await p.keyboard.press("Enter"); await p.waitForTimeout(300); }, { key: "ArrowRight", code: "ArrowRight" }, [{ key: "d", code: "KeyD", ctrlKey: true }, { key: "s", code: "KeyS", ctrlKey: true }, { key: "ArrowLeft", code: "ArrowLeft", altKey: true }]],
     ["keepy-uppy/", async (p) => { await p.keyboard.press("Enter"); await p.waitForTimeout(300); }, { key: "ArrowRight", code: "ArrowRight" }, [{ key: "d", code: "KeyD", ctrlKey: true }, { key: "s", code: "KeyS", ctrlKey: true }, { key: "ArrowLeft", code: "ArrowLeft", altKey: true }]],
   ];
   for (const [g, start, plain, combos] of cases) {
