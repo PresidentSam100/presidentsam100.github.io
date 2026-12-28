@@ -152,8 +152,7 @@ module.exports = async ({ browser, base, check, lib }) => {
         inter: Array.from(document.fonts).some((f) => f.family.replace(/["']/g, "") === "Inter" && f.status === "loaded") &&
           /^["']?Inter/.test(getComputedStyle(cs[0].querySelector(".desc")).fontFamily),
         big: (() => { const bs = [...document.querySelectorAll("#big-games .big-card")];
-          // (one size to a group: the games', and the game-adjacent projects')
-          return { n: bs.length, sizes: [...document.querySelectorAll("#big-games .big-grid")].map((g) => [...new Set([...g.querySelectorAll(".big-card")].map((a) => Math.round(box(a).width) + "x" + Math.round(box(a).height)))]),
+          return { n: bs.length, sizes: [...new Set(bs.map((a) => Math.round(box(a).width) + "x" + Math.round(box(a).height)))],
             spill: bs.filter((a) => { const b = box(a); return [...a.querySelectorAll(".name, .desc, .meta, .badge, .big-icon")].some((k) => { const kb = box(k); return kb.left < b.left || kb.right > b.right - 1 || kb.bottom > b.bottom - 1; }); })
               .map((a) => a.querySelector(".name").textContent) }; })(),
         note: !!document.querySelector(".games-header .side-note"),
@@ -192,8 +191,8 @@ module.exports = async ({ browser, base, check, lib }) => {
     if (label === "laptop 1280 x 800") check("games page: every game has a description of its own", r.texts === r.n, r.texts + " of " + r.n);
     // (the bigger games' tiles at every size; the old line under the header about
     // bigger games in Unity and Unreal is gone, the section says it now)
-    check("games page, " + label + ": the bigger games' tiles one size to a group, nothing past a tile's edge, and no old line about them under the header",
-      r.big.n >= 9 && r.big.sizes.length === 2 && r.big.sizes.every((z) => z.length === 1) && !r.big.spill.length && !r.note, { big: r.big, note: r.note });
+    check("games page, " + label + ": the bigger games' tiles all one size, nothing past a tile's edge, and no old line about them under the header",
+      r.big.n >= 9 && r.big.sizes.length === 1 && !r.big.spill.length && !r.note, { big: r.big, note: r.note });
   }
 
   // ---- the search box
@@ -260,11 +259,11 @@ module.exports = async ({ browser, base, check, lib }) => {
   const wentTo = await gamePath(p);
   check("games page: a letter typed on the page starts a search, and Enter in the box opens the top game", typed.inBox && typed.value === "lanterns" && wentTo === "lanterns", { typed, wentTo });
   await p.close();
-  // the bigger games: their own section above the arcade (a tile each, with
-  // a still and a big icon, never cut off), RuneRoll first, and under them
-  // the game-adjacent projects; one still private is no link and says so;
-  // the search finds them like the arcade's games, a group it empties goes
-  // with its heading, and one that leaves none of them hides the section
+  // the bigger games: their own section above the arcade, one grid under one
+  // heading (a tile each, with a still and a big icon, never cut off),
+  // RuneRoll first and the game-adjacent projects in among them, not apart;
+  // one still private is no link and says so; the search finds them like the
+  // arcade's games, and one that leaves none of them hides the section
   p = await open(s);
   const bigAt = () => p.evaluate(() => {
     const sec = document.getElementById("big-games"), grid = document.getElementById("games-grid");
@@ -273,8 +272,8 @@ module.exports = async ({ browser, base, check, lib }) => {
       shown: !!sec && !sec.hidden && sec.getBoundingClientRect().height > 0,
       above: !!sec && !!(sec.compareDocumentPosition(grid) & Node.DOCUMENT_POSITION_FOLLOWING),
       arcadeTitle: !document.getElementById("arcade-title").hidden,
-      grids: sec ? [...sec.querySelectorAll(".big-grid")].map((g) => !g.hidden && g.getBoundingClientRect().height > 0) : [],
-      adjacentTitle: !!document.getElementById("adjacent-title") && !document.getElementById("adjacent-title").hidden,
+      grids: sec ? sec.querySelectorAll(".big-grid").length : 0,
+      headings: sec ? sec.querySelectorAll("h2, h3, h4").length : 0,
       cards: cards.map((c) => ({
         name: c.querySelector(".name").textContent.trim(),
         hidden: c.hidden,
@@ -302,16 +301,16 @@ module.exports = async ({ browser, base, check, lib }) => {
   const bigBack = await bigAt();
   const showing = (b) => b.cards.filter((c) => !c.hidden).map((c) => c.name).join(", ");
   const badBig = big0.cards.filter((c) => c.hidden || !c.shot || !c.icon || c.cut || c.link || !c.priv);
-  check("games page: the bigger games have their own section above the arcade, RuneRoll first, every card with its still and a big icon, nothing cut off, and while private no link but saying so (\"private\")",
+  check("games page: the bigger games have their own section above the arcade, one grid under one heading with the game-adjacent ones in it, RuneRoll first, every card with its still and a big icon, nothing cut off, and while private no link but saying so (\"private\")",
     big0.shown && big0.above && big0.arcadeTitle && big0.cards.length >= 9 && big0.cards[0].name === "RuneRoll" && badBig.length === 0 &&
-    big0.grids.length === 2 && big0.grids.every(Boolean) && big0.adjacentTitle, { badBig, names: showing(big0), grids: big0.grids, adjacentTitle: big0.adjacentTitle });
-  check("games page: the search finds the bigger games (\"rune\": RuneRoll alone, the arcade's title and the game-adjacent group gone; \"tide\": Tideglass and Tidewire; \"poker\": PokerLab under its heading alone), hides their section when it leaves none (\"chess\"), and brings it all back",
+    big0.grids === 1 && big0.headings === 1 && big0.cards.some((c) => c.name === "PokerLab") && big0.cards.some((c) => c.name === "AlgoStudio"),
+    { badBig, names: showing(big0), grids: big0.grids, headings: big0.headings });
+  check("games page: the search finds the bigger games (\"rune\": RuneRoll alone, the arcade's title gone; \"tide\": Tideglass and Tidewire; \"poker\": PokerLab alone), hides their section when it leaves none (\"chess\"), and brings it all back",
     bigRune.shown && showing(bigRune) === "RuneRoll" && bigRune.arcadeShown === 0 && !bigRune.arcadeTitle && bigRune.none === null &&
-    !bigRune.adjacentTitle && bigRune.grids.join() === "true,false" &&
-    bigPoker.shown && showing(bigPoker) === "PokerLab" && bigPoker.adjacentTitle && bigPoker.grids.join() === "false,true" &&
+    bigPoker.shown && showing(bigPoker) === "PokerLab" &&
     bigTide.shown && showing(bigTide) === "Tideglass, Tidewire" &&
-    !bigChess.shown && bigChess.arcadeShown === 1 && bigChess.arcadeTitle && bigBack.shown && bigBack.arcadeTitle && bigBack.arcadeShown >= 48 && bigBack.grids.every(Boolean) && bigBack.adjacentTitle,
-    { rune: showing(bigRune), runeGrids: bigRune.grids, runeArcade: bigRune.arcadeShown, tide: showing(bigTide), poker: showing(bigPoker), pokerGrids: bigPoker.grids, bigChess: { shown: bigChess.shown, arcadeShown: bigChess.arcadeShown }, bigBack: { shown: bigBack.shown, cards: showing(bigBack), arcadeShown: bigBack.arcadeShown } });
+    !bigChess.shown && bigChess.arcadeShown === 1 && bigChess.arcadeTitle && bigBack.shown && bigBack.arcadeTitle && bigBack.arcadeShown >= 48,
+    { rune: showing(bigRune), runeArcade: bigRune.arcadeShown, tide: showing(bigTide), poker: showing(bigPoker), bigChess: { shown: bigChess.shown, arcadeShown: bigChess.arcadeShown }, bigBack: { shown: bigBack.shown, cards: showing(bigBack), arcadeShown: bigBack.arcadeShown } });
   await p.close();
   // 🎲 picks one of the games the search has left
   p = await open(s);
