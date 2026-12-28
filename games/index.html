@@ -50,11 +50,6 @@
         margin-bottom: 0.25rem;
       }
 
-      .games-header .side-note {
-        color: #999;
-        margin-top: 0.25rem;
-      }
-
       /* (a line height of their own, as the title's: see style.css) */
       .back-link {
         display: inline-block;
@@ -301,6 +296,171 @@
         font-size: 0.95rem;
       }
 
+      /* The bigger games: a section of their own above the arcade, made
+         outside it (each in a project of its own), a tile each: a still from
+         the game, its icon over the still's edge, what it is and what's in
+         it. Most impressive first, then the game-adjacent projects. Not links
+         while a project is private (all of them, for now: "private"). */
+      .section-title {
+        margin: 0 0 0.85rem;
+        font-size: 1.05rem;
+        font-weight: 700;
+        color: #ccc;
+        letter-spacing: 0.02em;
+      }
+
+      .big-games {
+        margin-bottom: 2.25rem;
+      }
+
+      .big-games[hidden],
+      .big-grid[hidden],
+      .big-card[hidden],
+      .section-title[hidden],
+      .section-sub[hidden] {
+        display: none;
+      }
+
+      /* (under the games, the projects next to them: same tiles) */
+      .section-sub {
+        margin: 1.6rem 0 0.75rem;
+        font-size: 0.92rem;
+        font-weight: 700;
+        color: #999;
+        letter-spacing: 0.02em;
+      }
+
+      .big-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+        grid-auto-rows: 1fr;
+        gap: 1rem;
+      }
+
+      .big-card {
+        display: flex;
+        flex-direction: column;
+        background: #111;
+        border: 1px solid #222;
+        border-radius: 14px;
+        overflow: hidden;
+        color: #fff;
+      }
+
+      .big-card .shot {
+        display: block;
+        width: 100%;
+        height: auto;
+        aspect-ratio: 16 / 9;
+        object-fit: cover;
+        background: #000;
+      }
+
+      .big-card .big-body {
+        display: flex;
+        flex: 1;
+        flex-direction: column;
+        align-items: flex-start;
+        padding: 0 1rem 1rem;
+      }
+
+      /* the icon half over the still, ringed in the card's colour */
+      .big-card .big-top {
+        display: flex;
+        align-self: stretch;
+        align-items: flex-end;
+        justify-content: space-between;
+        gap: 0.5rem;
+        margin: -32px 0 0.6rem;
+      }
+
+      .big-card .big-icon {
+        flex: none;
+        width: 64px;
+        height: 64px;
+        border-radius: 15px;
+        background: #111;
+        box-shadow: 0 0 0 3px #111;
+      }
+
+      .big-card .big-icon.pixel {
+        image-rendering: pixelated;
+      }
+
+      .big-card .name {
+        font-weight: 700;
+        font-size: 1.15rem;
+        line-height: 1.25;
+      }
+
+      .big-card .badge {
+        flex: none;
+        margin-bottom: 0.2rem;
+        padding: 0.15rem 0.5rem;
+        border: 1px solid #5a4a1f;
+        border-radius: 999px;
+        color: #ffd23f;
+        font-size: 0.66rem;
+        font-weight: 700;
+        letter-spacing: 0.05em;
+        text-transform: uppercase;
+        line-height: 1.3;
+        white-space: nowrap;
+      }
+
+      .big-card .desc {
+        margin-top: 0.3rem;
+        font-size: 0.85rem;
+        color: #bbb;
+        line-height: 1.25rem;
+      }
+
+      .big-card .meta {
+        margin-top: auto;
+        padding-top: 0.6rem;
+        font-size: 0.76rem;
+        color: #888;
+        line-height: 1.35;
+      }
+
+      /* (a phone's: two to a row, as the arcade's) */
+      @media (max-width: 520px) {
+        .big-grid {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+          gap: 0.75rem;
+        }
+
+        .big-card .big-body {
+          padding: 0 0.75rem 0.8rem;
+        }
+
+        .big-card .big-top {
+          flex-direction: column;
+          align-items: flex-start;
+          gap: 0.45rem;
+          margin-top: -26px;
+        }
+
+        .big-card .big-icon {
+          width: 52px;
+          height: 52px;
+          border-radius: 12px;
+        }
+
+        .big-card .name {
+          font-size: 1rem;
+        }
+
+        .big-card .desc {
+          font-size: 0.8rem;
+          line-height: 1.15rem;
+        }
+
+        .big-card .meta {
+          font-size: 0.72rem;
+        }
+      }
+
       /* Phones: two cards to a row, a little less padding round them */
       @media (max-width: 520px) {
         .games-wrapper {
@@ -404,9 +564,6 @@
         <p class="body-paragraph">
           a little arcade of browser games i coded. pick one and play!
         </p>
-        <p class="body-paragraph side-note">
-          i've also built some bigger games in unity and unreal, but those ones are private.
-        </p>
         <div class="reset-row">
           <button id="random-game" type="button" aria-keyshortcuts="Enter">🎲 random game <kbd>Enter</kbd></button>
           <button id="reset-scores" type="button" aria-keyshortcuts="Escape">🗑️ reset all high scores <kbd>Esc</kbd></button>
@@ -431,6 +588,134 @@
           </div>
         </dialog>
       </div>
+
+      <section class="big-games" id="big-games" aria-labelledby="big-title">
+        <h2 class="section-title" id="big-title">bigger games</h2>
+        <div class="big-grid">
+          <div class="big-card" data-also="godot, puzzle, isometric, 3d, cube, dice, runes, spells, magic, adventure, level editor, daily, big game">
+            <img class="shot" src="./bigger-games/runeroll.jpg" width="800" height="450" loading="lazy"
+              alt="RuneRoll: the rune cube on a floating island of tiles, under a brass sun" />
+            <div class="big-body">
+              <div class="big-top">
+                <img class="big-icon" src="./bigger-games/runeroll.svg" width="64" height="64" alt="" />
+                <span class="badge">private</span>
+              </div>
+              <span class="name">RuneRoll</span>
+              <span class="desc">an isometric puzzle adventure: you're a ceramic cube with a rune on every face, and every roll casts a spell</span>
+              <span class="meta">30 puzzles in three chapters, a daily puzzle and a level editor · made in Godot</span>
+            </div>
+          </div>
+          <div class="big-card" data-also="godot, platformer, 3d, shadow, shade, sun, paper, rewind, gamepad, big game">
+            <img class="shot" src="./bigger-games/sunprint.jpg" width="800" height="450" loading="lazy"
+              alt="Sunprint: a level from above, paper sails casting shade across a sunlit table" />
+            <div class="big-body">
+              <div class="big-top">
+                <img class="big-icon" src="./bigger-games/sunprint.svg" width="64" height="64" alt="" />
+                <span class="badge">private</span>
+              </div>
+              <span class="name">Sunprint</span>
+              <span class="desc">a 3D shadow platformer: you're a scrap of paper that's safe only in the shade, leaping between moving shadows</span>
+              <span class="meta">12 sheets of weather, with a rewind and a look-ahead · made in Godot</span>
+            </div>
+          </div>
+          <div class="big-card" data-also="godot, rhythm, typing, music, songs, keyboard, words, beat, chart editor, big game">
+            <img class="shot" src="./bigger-games/keyfall.jpg" width="800" height="450" loading="lazy"
+              alt="Keyfall: notes falling down the lanes of a keyboard, the keys lit as they are hit" />
+            <div class="big-body">
+              <div class="big-top">
+                <img class="big-icon" src="./bigger-games/keyfall.svg" width="64" height="64" alt="" />
+                <span class="badge">private</span>
+              </div>
+              <span class="name">Keyfall</span>
+              <span class="desc">a rhythm typing game: letters fall in a stream that spells real words, and you type each one on the beat</span>
+              <span class="meta">word and lane charts, practice, and a chart editor for your own music · made in Godot</span>
+            </div>
+          </div>
+          <div class="big-card" data-also="godot, tactics, strategy, turn based, duel, lighthouse, bells, chimes, online, two player, big game">
+            <img class="shot" src="./bigger-games/chimewatch.jpg" width="800" height="450" loading="lazy"
+              alt="Chimewatch: two wind-up keepers clash on a ringing bell tile" />
+            <div class="big-body">
+              <div class="big-top">
+                <img class="big-icon" src="./bigger-games/chimewatch.svg" width="64" height="64" alt="" />
+                <span class="badge">private</span>
+              </div>
+              <span class="name">Chimewatch</span>
+              <span class="desc">a tabletop tactics duel: both crews give secret orders at once, and whoever stands on a ringing bell scores</span>
+              <span class="meta">vs the computer, pass and play or a private online room; 3 lessons and 12 challenges · made in Godot</span>
+            </div>
+          </div>
+          <div class="big-card" data-also="godot, pinball, flippers, paddles, climb, two button, two player, big game">
+            <img class="shot" src="./bigger-games/tideglass.jpg" width="800" height="450" loading="lazy"
+              alt="Tideglass: the glass float rolling down a paddle in a dark weather-station shaft" />
+            <div class="big-body">
+              <div class="big-top">
+                <img class="big-icon pixel" src="./bigger-games/tideglass.png" width="64" height="64" alt="" />
+                <span class="badge">private</span>
+              </div>
+              <span class="name">Tideglass</span>
+              <span class="desc">a two-button pinball climb up a broken weather station: one glass float, two sets of paddles, a long way down</span>
+              <span class="meta">12 connected sections, practice drills and a two-player mode · made in Godot</span>
+            </div>
+          </div>
+          <div class="big-card" data-also="godot, mouse, precision, cable, line, harbor, lighthouse, puzzle, big game">
+            <img class="shot" src="./bigger-games/tidewire.jpg" width="800" height="450" loading="lazy"
+              alt="Tidewire: a glowing cable looped around two harbor lights, one each way" />
+            <div class="big-body">
+              <div class="big-top">
+                <img class="big-icon" src="./bigger-games/tidewire.png" width="64" height="64" alt="" />
+                <span class="badge">private</span>
+              </div>
+              <span class="name">Tidewire</span>
+              <span class="desc">a mouse precision game: lay one unbroken cable around harbor lights, each the way its arrow points</span>
+              <span class="meta">18 rooms, each with an Expert version, and gold, silver and bronze seals · made in Godot</span>
+            </div>
+          </div>
+          <div class="big-card" data-also="phaser, runner, ut austin, campus, college, scooter, dodge, daily, big game">
+            <img class="shot" src="./bigger-games/late-to-class.jpg" width="560" height="315" loading="lazy"
+              alt="Late to Class: students on electric scooters in front of the UT Tower, in pixel art" />
+            <div class="big-body">
+              <div class="big-top">
+                <img class="big-icon" src="./bigger-games/late-to-class.png" width="64" height="64" alt="" />
+                <span class="badge">private</span>
+              </div>
+              <span class="name">Late to Class</span>
+              <span class="desc">a UT Austin arcade runner: it's 7:56, your lecture is at 8:00, and everyone on Speedway owns a scooter</span>
+              <span class="meta">Classic, Daily, Endless and Practice runs; an unofficial fan project · made with Phaser</span>
+            </div>
+          </div>
+        </div>
+        <h3 class="section-sub" id="adjacent-title">game-adjacent</h3>
+        <div class="big-grid" id="adjacent-grid">
+          <div class="big-card" data-also="algorithms, video, sorting, pathfinding, mazes, game of life, simulation, territory, strategies, mp4, game adjacent">
+            <img class="shot" src="./bigger-games/algostudio.jpg" width="800" height="450" loading="lazy"
+              alt="AlgoStudio: three strategies racing to claim a board of tiles, under the question who gets the last tile" />
+            <div class="big-body">
+              <div class="big-top">
+                <img class="big-icon" src="./bigger-games/algostudio.svg" width="64" height="64" alt="" />
+                <span class="badge">private</span>
+              </div>
+              <span class="name">AlgoStudio</span>
+              <span class="desc">makes short algorithm battle videos: strategies fight over a board, sorts race and mazes grow, then it exports the clip</span>
+              <span class="meta">18 presets in five modes: territory, sorting, pathfinding, mazes and life · made with TypeScript</span>
+            </div>
+          </div>
+          <div class="big-card" data-also="poker, cards, holdem, hold'em, texas, bots, coach, drills, game adjacent">
+            <img class="shot" src="./bigger-games/pokerlab.jpg" width="800" height="450" loading="lazy"
+              alt="PokerLab: a six-seat hold'em table on the river, with your two cards in front of you" />
+            <div class="big-body">
+              <div class="big-top">
+                <img class="big-icon" src="./bigger-games/pokerlab.svg" width="64" height="64" alt="" />
+                <span class="badge">private</span>
+              </div>
+              <span class="name">PokerLab</span>
+              <span class="desc">a six-seat No-Limit Hold'em table against bots, with a coach that reviews every decision using only what you could see</span>
+              <span class="meta">play money, hand histories, drills for your repeat mistakes and a dashboard · made with Next.js</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <h2 class="section-title" id="arcade-title">arcade</h2>
 
       <p id="no-match" role="status" aria-live="polite" hidden></p>
 
@@ -1215,6 +1500,15 @@
           return s;
         }
 
+        // (the bigger games, above the arcade, are found the same way: a
+        // search that leaves none of them showing hides their section, and
+        // one that leaves no arcade game hides the arcade's title)
+        var bigSec = document.getElementById("big-games"), arcadeTitle = document.getElementById("arcade-title");
+        var bigs = bigSec ? Array.prototype.map.call(bigSec.querySelectorAll(".big-card"), function (a) {
+          var name = fold(a.querySelector(".name").textContent);
+          return { el: a, name: name, nameWords: " " + name, also: " " + fold(a.getAttribute("data-also") || ""), desc: " " + fold(a.querySelector(".desc").textContent) };
+        }) : [];
+
         var shown = cards.slice(), last = "";
         function apply() {
           var q = fold(input.value);
@@ -1240,8 +1534,25 @@
             if (c.el.hidden === !!keep[c.i]) c.el.hidden = !keep[c.i];
           }
           shown = next;
-          none.hidden = next.length > 0;
-          none.textContent = next.length ? "" : "no game matches “" + input.value.trim() + "”";
+          var bigHits = 0;
+          bigs.forEach(function (c) {
+            var hit = !q || score(c, q.split(" "), q) > 0;
+            if (c.el.hidden === hit) c.el.hidden = !hit;
+            if (hit) bigHits++;
+          });
+          if (bigSec) {
+            bigSec.hidden = !bigHits;
+            // (a group the search has emptied goes, and its heading with it)
+            Array.prototype.forEach.call(bigSec.querySelectorAll(".big-grid"), function (g) {
+              var any = !!g.querySelector(".big-card:not([hidden])");
+              if (g.hidden === any) g.hidden = !any;
+              var t = g.previousElementSibling;
+              if (t && t.classList.contains("section-sub")) t.hidden = !any;
+            });
+          }
+          if (arcadeTitle) arcadeTitle.hidden = !next.length;
+          none.hidden = next.length > 0 || bigHits > 0;
+          none.textContent = none.hidden ? "" : "no game matches “" + input.value.trim() + "”";
         }
         input.addEventListener("input", apply);
         // (a page come back to keeps what was in the box: show its matches)

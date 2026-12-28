@@ -151,8 +151,12 @@ module.exports = async ({ browser, base, check, lib }) => {
         texts: new Set(cs.map((a) => a.querySelector(".desc").textContent.trim())).size,
         inter: Array.from(document.fonts).some((f) => f.family.replace(/["']/g, "") === "Inter" && f.status === "loaded") &&
           /^["']?Inter/.test(getComputedStyle(cs[0].querySelector(".desc")).fontFamily),
-        note: (() => { const n = document.querySelector(".games-header .side-note"); if (!n) return null; const r = box(n);
-          return { text: n.textContent.replace(/\s+/g, " ").trim(), shown: r.height > 0 && getComputedStyle(n).visibility !== "hidden", right: Math.round(r.right) }; })(),
+        big: (() => { const bs = [...document.querySelectorAll("#big-games .big-card")];
+          // (one size to a group: the games', and the game-adjacent projects')
+          return { n: bs.length, sizes: [...document.querySelectorAll("#big-games .big-grid")].map((g) => [...new Set([...g.querySelectorAll(".big-card")].map((a) => Math.round(box(a).width) + "x" + Math.round(box(a).height)))]),
+            spill: bs.filter((a) => { const b = box(a); return [...a.querySelectorAll(".name, .desc, .meta, .badge, .big-icon")].some((k) => { const kb = box(k); return kb.left < b.left || kb.right > b.right - 1 || kb.bottom > b.bottom - 1; }); })
+              .map((a) => a.querySelector(".name").textContent) }; })(),
+        note: !!document.querySelector(".games-header .side-note"),
       };
     });
     await pg.close();
@@ -186,9 +190,10 @@ module.exports = async ({ browser, base, check, lib }) => {
       ri.inter && !offInter.length && ri.sizes.length === 1 && !ri.cut.length && !ri.spill.length,
       ri.inter ? { off: offInter, sizes: ri.sizes, cut: ri.cut, spill: ri.spill } : "Inter didn't load (no network?)");
     if (label === "laptop 1280 x 800") check("games page: every game has a description of its own", r.texts === r.n, r.texts + " of " + r.n);
-    // (under the line about the arcade: the bigger games, made in Unity and Unreal, are private)
-    check("games page, " + label + ": the header says there are bigger games in Unity and Unreal that are private, all of it on the screen",
-      !!r.note && r.note.shown && /unity/i.test(r.note.text) && /unreal/i.test(r.note.text) && /private/i.test(r.note.text) && r.note.right <= opts.viewport.width, r.note);
+    // (the bigger games' tiles at every size; the old line under the header about
+    // bigger games in Unity and Unreal is gone, the section says it now)
+    check("games page, " + label + ": the bigger games' tiles one size to a group, nothing past a tile's edge, and no old line about them under the header",
+      r.big.n >= 9 && r.big.sizes.length === 2 && r.big.sizes.every((z) => z.length === 1) && !r.big.spill.length && !r.note, { big: r.big, note: r.note });
   }
 
   // ---- the search box
@@ -254,6 +259,59 @@ module.exports = async ({ browser, base, check, lib }) => {
   await p.waitForFunction(() => /\/games\/[^/]+\//.test(location.pathname), null, { timeout: 15000 }).catch(() => {});
   const wentTo = await gamePath(p);
   check("games page: a letter typed on the page starts a search, and Enter in the box opens the top game", typed.inBox && typed.value === "lanterns" && wentTo === "lanterns", { typed, wentTo });
+  await p.close();
+  // the bigger games: their own section above the arcade (a tile each, with
+  // a still and a big icon, never cut off), RuneRoll first, and under them
+  // the game-adjacent projects; one still private is no link and says so;
+  // the search finds them like the arcade's games, a group it empties goes
+  // with its heading, and one that leaves none of them hides the section
+  p = await open(s);
+  const bigAt = () => p.evaluate(() => {
+    const sec = document.getElementById("big-games"), grid = document.getElementById("games-grid");
+    const cards = sec ? [...sec.querySelectorAll(".big-card")] : [];
+    return {
+      shown: !!sec && !sec.hidden && sec.getBoundingClientRect().height > 0,
+      above: !!sec && !!(sec.compareDocumentPosition(grid) & Node.DOCUMENT_POSITION_FOLLOWING),
+      arcadeTitle: !document.getElementById("arcade-title").hidden,
+      grids: sec ? [...sec.querySelectorAll(".big-grid")].map((g) => !g.hidden && g.getBoundingClientRect().height > 0) : [],
+      adjacentTitle: !!document.getElementById("adjacent-title") && !document.getElementById("adjacent-title").hidden,
+      cards: cards.map((c) => ({
+        name: c.querySelector(".name").textContent.trim(),
+        hidden: c.hidden,
+        link: c.matches("a[href]") || !!c.querySelector("a[href]"),
+        priv: !!c.querySelector(".badge") && /^private$/i.test(c.querySelector(".badge").textContent.trim()),
+        shot: !!c.querySelector("img.shot") && c.querySelector("img.shot").naturalWidth > 0 && !!c.querySelector("img.shot").alt,
+        icon: !!c.querySelector(".big-icon") && c.querySelector(".big-icon").getBoundingClientRect().width >= 48,
+        cut: [...c.querySelectorAll(".desc, .meta, .name")].some((e) => e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1),
+      })),
+      arcadeShown: [...document.querySelectorAll(".games-grid .game-card")].filter((a) => !a.hidden).length,
+      none: document.getElementById("no-match").hidden ? null : document.getElementById("no-match").textContent,
+    };
+  });
+  await p.evaluate(() => Promise.all([...document.querySelectorAll(".big-card img")].map((i) => i.complete ? 0 : new Promise((ok) => { i.onload = i.onerror = ok; }))));
+  const big0 = await bigAt();
+  await p.fill("#game-search", "rune"); await p.waitForTimeout(80);
+  const bigRune = await bigAt();
+  await p.fill("#game-search", "tide"); await p.waitForTimeout(80);
+  const bigTide = await bigAt();
+  await p.fill("#game-search", "poker"); await p.waitForTimeout(80);
+  const bigPoker = await bigAt();
+  await p.fill("#game-search", "chess"); await p.waitForTimeout(80);
+  const bigChess = await bigAt();
+  await p.fill("#game-search", ""); await p.waitForTimeout(80);
+  const bigBack = await bigAt();
+  const showing = (b) => b.cards.filter((c) => !c.hidden).map((c) => c.name).join(", ");
+  const badBig = big0.cards.filter((c) => c.hidden || !c.shot || !c.icon || c.cut || c.link || !c.priv);
+  check("games page: the bigger games have their own section above the arcade, RuneRoll first, every card with its still and a big icon, nothing cut off, and while private no link but saying so (\"private\")",
+    big0.shown && big0.above && big0.arcadeTitle && big0.cards.length >= 9 && big0.cards[0].name === "RuneRoll" && badBig.length === 0 &&
+    big0.grids.length === 2 && big0.grids.every(Boolean) && big0.adjacentTitle, { badBig, names: showing(big0), grids: big0.grids, adjacentTitle: big0.adjacentTitle });
+  check("games page: the search finds the bigger games (\"rune\": RuneRoll alone, the arcade's title and the game-adjacent group gone; \"tide\": Tideglass and Tidewire; \"poker\": PokerLab under its heading alone), hides their section when it leaves none (\"chess\"), and brings it all back",
+    bigRune.shown && showing(bigRune) === "RuneRoll" && bigRune.arcadeShown === 0 && !bigRune.arcadeTitle && bigRune.none === null &&
+    !bigRune.adjacentTitle && bigRune.grids.join() === "true,false" &&
+    bigPoker.shown && showing(bigPoker) === "PokerLab" && bigPoker.adjacentTitle && bigPoker.grids.join() === "false,true" &&
+    bigTide.shown && showing(bigTide) === "Tideglass, Tidewire" &&
+    !bigChess.shown && bigChess.arcadeShown === 1 && bigChess.arcadeTitle && bigBack.shown && bigBack.arcadeTitle && bigBack.arcadeShown >= 48 && bigBack.grids.every(Boolean) && bigBack.adjacentTitle,
+    { rune: showing(bigRune), runeGrids: bigRune.grids, runeArcade: bigRune.arcadeShown, tide: showing(bigTide), poker: showing(bigPoker), pokerGrids: bigPoker.grids, bigChess: { shown: bigChess.shown, arcadeShown: bigChess.arcadeShown }, bigBack: { shown: bigBack.shown, cards: showing(bigBack), arcadeShown: bigBack.arcadeShown } });
   await p.close();
   // 🎲 picks one of the games the search has left
   p = await open(s);
