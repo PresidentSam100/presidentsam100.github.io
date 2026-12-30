@@ -156,6 +156,7 @@ module.exports = async ({ browser, base, check, lib }) => {
             spill: bs.filter((a) => { const b = box(a); return [...a.querySelectorAll(".name, .desc, .meta, .badge, .big-icon")].some((k) => { const kb = box(k); return kb.left < b.left || kb.right > b.right - 1 || kb.bottom > b.bottom - 1; }); })
               .map((a) => a.querySelector(".name").textContent) }; })(),
         note: !!document.querySelector(".games-header .side-note"),
+        engines: { line: (document.querySelector("#big-games .section-note") || {}).textContent || "", cards: [...document.querySelectorAll(".big-card .meta")].filter((m) => /godot|unity|unreal/i.test(m.textContent)).length },
       };
     });
     await pg.close();
@@ -193,6 +194,8 @@ module.exports = async ({ browser, base, check, lib }) => {
     // bigger games in Unity and Unreal is gone, the section says it now)
     check("games page, " + label + ": the bigger games' tiles all one size, nothing past a tile's edge, and no old line about them under the header",
       r.big.n >= 9 && r.big.sizes.length === 1 && !r.big.spill.length && !r.note, { big: r.big, note: r.note });
+    check("games page, " + label + ": the game engines are named once, under the bigger games' heading, not on each tile",
+      /Godot/.test(r.engines.line) && !r.engines.cards, r.engines);
   }
 
   // ---- the search box
